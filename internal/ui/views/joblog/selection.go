@@ -9,10 +9,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/trace"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/trace"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
 )
 
 // Default copy limits: a selection is clipped to this many lines and bytes.

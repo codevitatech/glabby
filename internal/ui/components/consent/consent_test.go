@@ -9,9 +9,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/consent"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/consent"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 func TestConsentDefaultsToNo(t *testing.T) {
@@ -219,5 +219,17 @@ func TestConsentDefaultIsMarkedWithoutColours(t *testing.T) {
 		if !strings.Contains(out, want) || strings.Contains(out, "> [ n") != (want == marked) {
 			t.Errorf("profile %v:\n%s", profile, out)
 		}
+	}
+}
+
+func TestConsentNeverRowHasNoIPAndNoteSaysWhy(t *testing.T) {
+	out := ansi.Strip(consent.New().View(80))
+	flat := strings.Join(strings.Fields(strings.NewReplacer("│", " ").Replace(out)), " ")
+	if strings.Contains(flat, "never IP address") || strings.Contains(flat, "does not read") {
+		t.Fatalf("old promise still on screen:\n%s", out)
+	}
+	want := "the counts carry no IP address; like any server, the receiver sees the address the connection comes from"
+	if !strings.Contains(flat, want) {
+		t.Fatalf("note missing:\n%s", out)
 	}
 }

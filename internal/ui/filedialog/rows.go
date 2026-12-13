@@ -7,10 +7,10 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 // cell is one column of a row: text fitted to w and drawn in style.

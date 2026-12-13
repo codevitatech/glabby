@@ -9,9 +9,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab/gitlabtest"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab/gitlabtest"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
 )
 
 func labHarness(project string, on bool) *harness {

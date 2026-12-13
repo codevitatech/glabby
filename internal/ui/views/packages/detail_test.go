@@ -14,10 +14,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gitlab.com/yagizkambak/glabby/internal/download"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/download"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 func TestPackageScreenRenders(t *testing.T) {

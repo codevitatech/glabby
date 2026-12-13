@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // qnode is one field of a GraphQL selection.
@@ -196,6 +196,10 @@ func driveCalls() map[string]func(ctx context.Context, c Client) {
 		"PlayJob":        func(ctx context.Context, c Client) { _, _ = c.PlayJob(ctx, "g/p", 1, nil) },
 		"ListRefs":       func(ctx context.Context, c Client) { _, _ = c.ListRefs(ctx, "g/p", "") },
 		"PipelineInputs": func(ctx context.Context, c Client) { _, _ = c.PipelineInputs(ctx, "g/p", "main") },
+		"RepositoryFile": func(ctx context.Context, c Client) {
+			_, _ = c.RepositoryFile(ctx, "g/p", ".gitlab-ci.yml", "main", 1024)
+		},
+		"CommitChangedFiles": func(ctx context.Context, c Client) { _, _ = c.CommitChangedFiles(ctx, "g/p", "deadbeef") },
 		"ListMergeRequests": func(ctx context.Context, c Client) {
 			_, _ = c.ListMergeRequests(ctx, "g/p", ListMergeRequestsOptions{})
 		},
@@ -216,10 +220,13 @@ func driveCalls() map[string]func(ctx context.Context, c Client) {
 		"PlaySchedule":      func(ctx context.Context, c Client) { _ = c.PlaySchedule(ctx, "g/p", 1) },
 		"SetScheduleActive": func(ctx context.Context, c Client) { _ = c.SetScheduleActive(ctx, "g/p", 1, true) },
 		"ListRunners":       func(ctx context.Context, c Client) { _, _ = c.ListRunners(ctx, "g/p") },
-		"RunnerJobs":        func(ctx context.Context, c Client) { _, _ = c.RunnerJobs(ctx, 1, 5) },
-		"SetRunnerPaused":   func(ctx context.Context, c Client) { _ = c.SetRunnerPaused(ctx, 1, true) },
-		"ListJobArtifacts":  func(ctx context.Context, c Client) { _, _ = c.ListJobArtifacts(ctx, "g/p", 1) },
-		"DownloadArtifact":  func(ctx context.Context, c Client) { drain(c.DownloadArtifact(ctx, "g/p", 1, art, 1<<20)) },
+		"ListInstanceRunners": func(ctx context.Context, c Client) {
+			_, _ = c.ListInstanceRunners(ctx, "g/p", 1)
+		},
+		"RunnerJobs":       func(ctx context.Context, c Client) { _, _ = c.RunnerJobs(ctx, 1, 5) },
+		"SetRunnerPaused":  func(ctx context.Context, c Client) { _ = c.SetRunnerPaused(ctx, 1, true) },
+		"ListJobArtifacts": func(ctx context.Context, c Client) { _, _ = c.ListJobArtifacts(ctx, "g/p", 1) },
+		"DownloadArtifact": func(ctx context.Context, c Client) { drain(c.DownloadArtifact(ctx, "g/p", 1, art, 1<<20)) },
 		"ListImageRepositories": func(ctx context.Context, c Client) {
 			_, _ = c.ListImageRepositories(ctx, scope, "", "")
 			_, _ = c.ListImageRepositories(ctx, group, "", "")

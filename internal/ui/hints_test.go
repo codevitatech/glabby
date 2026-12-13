@@ -6,7 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
 func prioHints() []Hint {

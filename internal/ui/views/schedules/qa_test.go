@@ -3,8 +3,8 @@ package schedules
 import (
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab/gitlabtest"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab/gitlabtest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 func TestQASchedulesFitEverySize(t *testing.T) {

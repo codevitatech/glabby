@@ -3,7 +3,7 @@ package ui
 import (
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui/clipboard"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/clipboard"
 )
 
 // CopyCmd copies text through w and toasts done, or the reason it failed. A

@@ -7,12 +7,12 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/kvbox"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/kvbox"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 // Screen is the layout of a list screen: the filter line, the table, the

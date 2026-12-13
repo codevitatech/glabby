@@ -7,7 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui/clipboard"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/clipboard"
 )
 
 // ActionToast is Toast that also counts the telemetry action (a constant from

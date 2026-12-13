@@ -93,9 +93,9 @@ func TestHostileConfigFile(t *testing.T) {
 			cleanScreen(t, s, false)
 			if !ended {
 				s.quit()
+				checkPeak(t, s)
 			}
 			w.mustNotLeak()
-			checkPeak(t, s)
 		})
 	}
 }
@@ -128,27 +128,39 @@ func nearCap(w *world, line string) string {
 	return strings.Replace(base, "contexts:\n", "contexts:\n"+b.String(), 1)
 }
 
-// TestConfigJustUnderTheCapIsRead fills the config to just under the cap with
-// contexts. The current one comes last, so the project on the screen proves
-// the whole file was parsed; the app stays under the bound and ctrl+c ends it.
+// TestConfigJustUnderTheCapIsRead fills the config to just under the 1 MiB cap
+// with one long scalar. The project on screen proves the whole file was parsed.
 func TestConfigJustUnderTheCapIsRead(t *testing.T) {
-	t.Parallel()
 	w := newWorld(t, newFake(t, true, nil))
-	cfg := nearCap(w, "  - {name: c%d, host: h, project: p}\n")
-	if n := strings.Count(cfg, "name: c"); n < 20000 || len(cfg) >= fsutilCap {
-		t.Fatalf("%d contexts in %d bytes: not a case just under the cap", n, len(cfg))
+	cfg := w.config(testProject, "")
+	dirValue := "/" + strings.Repeat("x", fsutilCap-len(cfg)-20)
+	cfg = strings.Replace(cfg, "download_dir: "+w.dlDir, `download_dir: "`+dirValue+`"`, 1)
+	if len(cfg) >= fsutilCap || len(cfg) < fsutilCap-128 {
+		t.Fatalf("config has %d bytes: not just under the cap", len(cfg))
 	}
 	w.writeConfig(cfg)
 	s := w.start()
 	s.mustSee("shop-api", 8*time.Second)
-	s.drive([]string{":ctx"})
-	s.mustSee("c0", 6*time.Second)
 	if !s.answersKeys(3 * time.Second) {
 		t.Fatal("no answer to a key")
 	}
 	cleanScreen(t, s, false)
 	s.quit()
 	checkPeak(t, s)
+	w.mustNotLeak()
+}
+
+func TestConfigOverTheNodeCapIsRejected(t *testing.T) {
+	w := newWorld(t, newFake(t, true, nil))
+	cfg := strings.Replace(w.config(testProject, ""), "contexts:\n",
+		"contexts:\n"+manyContexts(3000), 1)
+	if len(cfg) >= fsutilCap {
+		t.Fatalf("config has %d bytes: node-cap case exceeds byte cap", len(cfg))
+	}
+	w.writeConfig(cfg)
+	s := w.start()
+	s.mustSee("config: too many entries", 8*time.Second)
+	cleanScreen(t, s, false)
 	w.mustNotLeak()
 }
 
@@ -187,8 +199,7 @@ func checkRecent(t *testing.T, body, want string) {
 	s := w.start()
 	s.mustSee("shop-api", 8*time.Second)
 	s.drive([]string{":proj"})
-	// The picker is drawn with the answer of the server; drawing 170000 recent
-	// entries beside the other parallel tests takes longer than a usual screen.
+	// The picker is drawn with the answer of the server.
 	s.mustSee("alice", waitDefault)
 	if want != "" {
 		s.mustSee(want, 4*time.Second)
@@ -197,19 +208,16 @@ func checkRecent(t *testing.T, body, want string) {
 		t.Fatal("no answer to a key")
 	}
 	cleanScreen(t, s, false)
-	// ctrl+c ends a picker of 170000 entries at once here, but a CI runner with
-	// -race needed over 5 s once; a hang still fails.
-	s.send("\x03")
-	if ok, _ := s.waitExit(4 * quitWithin); !ok {
-		t.Fatal("the process did not exit after ctrl+c")
-	}
+	// Recent.List keeps only Max entries, so the picker draws 10 rows however
+	// long the file is. Before that cap every key and frame rebuilt 170000 rows
+	// (about 180 ms per frame under -race), and ctrl+c queued behind them for
+	// over 20 s on a loaded CI runner.
+	s.quit()
 	checkPeak(t, s)
 }
 
 // checkPeak fails when the process grew beyond the bound.
 func checkPeak(t *testing.T, s *session) {
 	t.Helper()
-	if peak := s.peakRSSKiB(); peak > peakRSSLimitKiB {
-		t.Fatalf("peak RSS %d KiB is over %d KiB", peak, peakRSSLimitKiB)
-	}
+	s.checkPeakRSS(t)
 }

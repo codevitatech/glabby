@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // ErrRegistryDisabled is returned for a project whose container registry is off.
@@ -126,11 +126,15 @@ func (c *client) ListImageRepositories(ctx context.Context, s model.Scope, name,
 		Project *gqlRepositoryScope `json:"project"`
 		Group   *gqlRepositoryScope `json:"group"`
 	}
+	var types []string
+	if !s.Group {
+		types = []string{"Project"}
+	}
 	build := func() string {
 		hasEnabled := !s.Group && c.fieldFilter(ctx, "Project")("containerRegistryEnabled")
 		return buildRepositoriesQuery(s.Group, hasEnabled)
 	}
-	if err := c.graphqlOptional(ctx, build, vars, &data); err != nil {
+	if err := c.graphqlOptional(ctx, types, build, vars, &data); err != nil {
 		return model.Page[model.ImageRepository]{}, err
 	}
 	scope, kind := data.Project, "project"
@@ -209,12 +213,22 @@ func (c *client) ListImageTags(ctx context.Context, repositoryID string, opt Lis
 	}
 	has := c.tagFieldFilter(ctx)
 	query, sort := tagsQuery(has, opt)
+	asked := opt.After
+	opt.After = rawTagCursor(opt.After, sort)
+	restarted := asked != "" && opt.After == ""
 	data, err := c.queryTags(ctx, repositoryID, opt, query, sort)
-	if opt.After == "" && c.learnMissing(query, err) {
+	if opt.After == "" && c.learnMissing(query, []string{"ContainerRepositoryTag"}, err) {
 		// Without publishedAt the order changes too, so the first page is asked
-		// again; on a later page the cursor would not fit and the error stays.
-		query, sort = tagsQuery(has, opt)
-		data, err = c.queryTags(ctx, repositoryID, opt, query, sort)
+		// again; on a later page the cursor would not fit and the error stays
+		// (as before: a field learned missing, or a rejected sort, on a later
+		// page returns the error). The next != query check is defensive: a
+		// learned field always leaves the rebuilt query shorter, so it only
+		// matters if another request learned the field while this one was in
+		// flight; TestUnchangedRebuildIsNotSentTwice covers the rule itself.
+		if next, nextSort := tagsQuery(has, opt); next != query {
+			query, sort = next, nextSort
+			data, err = c.queryTags(ctx, repositoryID, opt, query, sort)
+		}
 	}
 	if err != nil && sort == sortPublished && tagSortRejectedBy(err) {
 		// This server does not know the sort value. Remember it, so later
@@ -230,6 +244,12 @@ func (c *client) ListImageTags(ctx context.Context, repositoryID string, opt Lis
 	if err != nil {
 		return model.Page[model.ImageTag]{}, err
 	}
+	page, err := decodeTagsPage(data, sort)
+	page.Restarted = restarted
+	return page, err
+}
+
+func decodeTagsPage(data tagsData, sort string) (model.Page[model.ImageTag], error) {
 	if data.Repository == nil {
 		return model.Page[model.ImageTag]{}, ErrNoAccess
 	}
@@ -243,9 +263,28 @@ func (c *client) ListImageTags(ctx context.Context, repositoryID string, opt Lis
 		page.Items = append(page.Items, toImageTag(n))
 	}
 	if conn.PageInfo.HasNextPage {
-		page.Next = conn.PageInfo.EndCursor
+		page.Next = tagCursor(sort, conn.PageInfo.EndCursor)
 	}
 	return page, nil
+}
+
+// tagCursor pairs a tags endCursor with the order it was fetched for, so a
+// later page never sends a cursor of one order to a query of another.
+func tagCursor(sort, cursor string) string {
+	if cursor == "" {
+		return ""
+	}
+	return sort + ":" + cursor
+}
+
+// rawTagCursor strips sort from after; a cursor made for another order returns
+// "", restarting from the first page.
+func rawTagCursor(after, sort string) string {
+	raw, ok := strings.CutPrefix(after, sort+":")
+	if !ok {
+		return ""
+	}
+	return raw
 }
 
 // tagFieldFilter says which optional tag fields to select: those this server

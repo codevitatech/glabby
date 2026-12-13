@@ -12,14 +12,14 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 const (

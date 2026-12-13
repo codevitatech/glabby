@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gitlab.com/yagizkambak/glabby/internal/safecheck"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/safecheck"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 const (

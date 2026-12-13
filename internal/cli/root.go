@@ -8,11 +8,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/auth"
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/experiments"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/auth"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/experiments"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 // Streams are the standard I/O handles used by commands.

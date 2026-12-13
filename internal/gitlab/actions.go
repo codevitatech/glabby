@@ -15,8 +15,8 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 const refsPageSize = 20
@@ -164,13 +164,14 @@ func toRESTPipeline(p *gl.Pipeline) model.Pipeline {
 	if p == nil {
 		return model.Pipeline{}
 	}
-	sha := shortSHA(p.SHA)
+	fullSHA := hexSHA(p.SHA)
 	mp := model.Pipeline{
 		ID:       int(p.ID),
 		IID:      int(p.IID),
 		Status:   toStatus(p.Status),
 		Ref:      textsafe.Ident(p.Ref),
-		SHA:      sha,
+		SHA:      shortSHA(fullSHA),
+		FullSHA:  fullSHA,
 		Source:   enumText(string(p.Source)),
 		Duration: time.Duration(p.Duration) * time.Second,
 	}
@@ -231,11 +232,17 @@ func toRESTJobState(j *gl.Job) model.JobState {
 	if j == nil {
 		return model.JobState{}
 	}
+	sha := hexSHA(j.Pipeline.Sha)
+	if sha == "" && j.Commit != nil {
+		sha = hexSHA(j.Commit.ID)
+	}
 	return model.JobState{
 		ID:       int(j.ID),
 		Name:     textsafe.Text(j.Name),
 		Stage:    textsafe.Text(j.Stage),
 		Status:   toStatus(j.Status),
+		Ref:      textsafe.Ident(j.Ref),
+		SHA:      sha,
 		Duration: time.Duration(j.Duration * float64(time.Second)),
 		Runner:   textsafe.Text(j.Runner.Description),
 	}
@@ -322,6 +329,21 @@ func (e *writeError) Unwrap() []error {
 	return []error{e.httpErr, e.cause}
 }
 
+// writeIgnoringAnswer sends a write whose answer nothing reads. A 2xx answer is
+// success whatever its body holds: the body is not decoded, and client-go drains
+// it through the guarded, byte-capped reader and drops it, so a big answer (a
+// runner with 1001 projects) cannot turn a write that happened into a failure.
+// A non-2xx answer returns client-go's error; the caller passes it to
+// wrapWriteError as before.
+func (c *client) writeIgnoringAnswer(ctx context.Context, method, path string, opt any) error {
+	req, err := c.rest.NewRequest(method, path, opt, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return err
+	}
+	_, err = c.rest.Do(req, nil)
+	return err
+}
+
 // wrapWriteError turns 403, 405, 406 and 409 REST responses into short,
 // user-facing sentences while preserving *HTTPError and the status code for
 // callers that inspect gitlab.StatusCode(err).
@@ -387,6 +409,11 @@ func notAllowedWording(op string, err error, status int) (prefix, detail string)
 		return "not mergeable", firstNonEmpty(msg, "branch cannot be merged")
 	}
 	return "not allowed", firstNonEmpty(msg, op+" not allowed")
+}
+
+// otherReadError gives a failed GET the same wording as otherWriteError.
+func otherReadError(op string, status int, err error) error {
+	return otherWriteError(op, status, err)
 }
 
 // otherWriteError covers the statuses with no special wording (400, 422, 500,

@@ -11,8 +11,8 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 const (
@@ -308,7 +308,7 @@ func (c *client) ApproveDeployment(ctx context.Context, project string, deployme
 }
 
 func (c *client) StopEnvironment(ctx context.Context, project string, envID int) error {
-	_, _, err := c.rest.Environments.StopEnvironment(project, int64(envID), &gl.StopEnvironmentOptions{}, gl.WithContext(ctx))
+	err := c.writeIgnoringAnswer(ctx, http.MethodPost, fmt.Sprintf("projects/%s/environments/%d/stop", gl.PathEscape(project), envID), &gl.StopEnvironmentOptions{})
 	return wrapWriteError("stop environment", err)
 }
 

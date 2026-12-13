@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 )
 
 // glabYAML is a valid glab config with a token, padded with a YAML comment to

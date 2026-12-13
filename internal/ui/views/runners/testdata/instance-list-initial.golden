@@ -1,0 +1,20 @@
+ scope project+group    status all                                                                            / search
+  STATUS     ID       DESCRIPTION                       TYPE     TAGS                     VERSION   JOBS     CONTACTED
+▌ ● idle     #101     project-runner                    project  -                        -         -        never    
+instance runners · gitlab.com · 22 online of 22                                                                       
+  ● idle     #900     instance-01                       instance –                        –         –        –        
+  ● idle     #901     instance-02                       instance –                        –         –        –        
+  ● idle     #902     instance-03                       instance –                        –         –        –        
+  ● idle     #903     instance-04                       instance –                        –         –        –        
+  ● idle     #904     instance-05                       instance –                        –         –        –        
+  ● idle     #905     instance-06                       instance –                        –         –        –        
+  ● idle     #906     instance-07                       instance –                        –         –        –        
+  ● idle     #907     instance-08                       instance –                        –         –        –        
+  ● idle     #908     instance-09                       instance –                        –         –        –        
+  ● idle     #909     instance-10                       instance –                        –         –        –        
+
+┌─ #101 project-runner ──────────────────────────────────────────────────────────────────────────────────── p pause ─┐
+│ loading jobs…                                                                                                      │
+│ executor - · -                                                                                                     │
+│ last jobs -   enter lists jobs on this runner                                                                      │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘

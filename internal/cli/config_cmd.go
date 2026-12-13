@@ -13,10 +13,10 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"gitlab.com/yagizkambak/glabby/internal/auth"
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/auth"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 func newConfigCmd(o *options) *cobra.Command {

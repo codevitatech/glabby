@@ -12,7 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gitlab.com/yagizkambak/glabby/internal/download"
+	"gitlab.com/codevita-solutions/glabby/internal/download"
 )
 
 func writeCfg(t *testing.T, body string) string {

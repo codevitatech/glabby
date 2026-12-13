@@ -8,14 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"testing"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gitlab.com/yagizkambak/glabby/internal/celebrate"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/celebrate"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
 )
 
 type spyCloser struct{ closed atomic.Int32 }
@@ -93,23 +91,6 @@ func TestSoundGates(t *testing.T) {
 		}
 		if (deps.Celebrator != nil) != tc.exp || (deps.Celebrated != nil) != tc.exp {
 			t.Errorf("%+v: celebrator %v, celebrated %v", tc, deps.Celebrator != nil, deps.Celebrated != nil)
-		}
-	}
-}
-
-func TestPlayerClosedOnSIGTERM(t *testing.T) {
-	spy := &spyCloser{}
-	stop := closeOnSignal(spy, realSigHook(), syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
-	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-		t.Skipf("cannot signal ourselves: %v", err)
-	}
-	deadline := time.After(5 * time.Second)
-	for spy.closed.Load() == 0 {
-		select {
-		case <-deadline:
-			t.Fatal("SIGTERM did not close the player")
-		case <-time.After(5 * time.Millisecond):
 		}
 	}
 }

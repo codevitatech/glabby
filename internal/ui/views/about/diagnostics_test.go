@@ -6,7 +6,7 @@ import (
 
 	"github.com/muesli/termenv"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
 )
 
 func TestAboutThisBuild(t *testing.T) {

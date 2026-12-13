@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
 )
 
 func TestEnabledPrecedence(t *testing.T) {

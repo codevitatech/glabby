@@ -2,13 +2,15 @@ package gitlab
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 const defaultMergeRequestsPageSize = 50
@@ -95,7 +97,7 @@ func (c *client) ListMergeRequests(ctx context.Context, project string, opt List
 		return query
 	}
 	var data mergeRequestsData
-	if err := c.graphqlOptional(ctx, build, vars, &data); err != nil {
+	if err := c.graphqlOptional(ctx, []string{"MergeRequest"}, build, vars, &data); err != nil {
 		return model.Page[model.MergeRequest]{}, err
 	}
 	if data.Project == nil {
@@ -208,7 +210,7 @@ func applyApprovals(mr *model.MergeRequest, nd mergeRequestNode, me string) {
 }
 
 func (c *client) ApproveMergeRequest(ctx context.Context, project string, iid int) error {
-	_, _, err := c.rest.MergeRequestApprovals.ApproveMergeRequest(project, int64(iid), &gl.ApproveMergeRequestOptions{}, gl.WithContext(ctx))
+	err := c.writeIgnoringAnswer(ctx, http.MethodPost, fmt.Sprintf("projects/%s/merge_requests/%d/approve", gl.PathEscape(project), iid), &gl.ApproveMergeRequestOptions{})
 	return wrapWriteError("approve merge request", err)
 }
 
@@ -224,7 +226,7 @@ func (c *client) MergeMergeRequest(ctx context.Context, project string, iid int,
 		//nolint:staticcheck // merge_when_pipeline_succeeds also works on older servers.
 		MergeWhenPipelineSucceeds: gl.Ptr(opt.WhenPipelineSucceeds),
 	}
-	_, _, err := c.rest.MergeRequests.AcceptMergeRequest(project, int64(iid), req, gl.WithContext(ctx))
+	err := c.writeIgnoringAnswer(ctx, http.MethodPut, fmt.Sprintf("projects/%s/merge_requests/%d/merge", gl.PathEscape(project), iid), req)
 	return wrapWriteError("merge merge request", err)
 }
 
@@ -244,9 +246,9 @@ func (c *client) SetMergeRequestDraft(ctx context.Context, project string, iid i
 		return invalidResponse("get merge request")
 	}
 	title := applyDraftTitle(mr.Title, draft)
-	_, _, err = c.rest.MergeRequests.UpdateMergeRequest(project, int64(iid), &gl.UpdateMergeRequestOptions{
+	err = c.writeIgnoringAnswer(ctx, http.MethodPut, fmt.Sprintf("projects/%s/merge_requests/%d", gl.PathEscape(project), iid), &gl.UpdateMergeRequestOptions{
 		Title: gl.Ptr(title),
-	}, gl.WithContext(ctx))
+	})
 	return wrapWriteError("update merge request", err)
 }
 

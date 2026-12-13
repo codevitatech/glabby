@@ -260,7 +260,9 @@ func freeName(root *os.Root, base, ext string) (string, int, error) {
 	return "", 0, errNoFree
 }
 
-// plan opens the download directory and picks the file name.
+// plan opens the download directory (through openDownloadRoot, which opens with
+// O_DIRECTORY|O_NONBLOCK before os.OpenRoot so a FIFO swapped in after Stat
+// cannot block) and picks the file name.
 func (m *Manager) plan(r Request) (root *os.Root, tg target, err error) {
 	if err = r.File.valid(); err != nil {
 		return nil, target{}, err
@@ -269,7 +271,7 @@ func (m *Manager) plan(r Request) (root *os.Root, tg target, err error) {
 	if err != nil {
 		return nil, target{}, err
 	}
-	root, err = os.OpenRoot(dir)
+	root, err = openDownloadRoot(dir)
 	if err != nil {
 		return nil, target{}, errors.New("open download dir")
 	}

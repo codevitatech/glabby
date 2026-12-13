@@ -8,8 +8,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // FetchTimeout bounds one page request.

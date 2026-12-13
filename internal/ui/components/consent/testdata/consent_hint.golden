@@ -3,8 +3,10 @@
 │                                                                      │
 │ sent   random install id · version · os/arch · daily counts          │
 │        of screens opened and actions used · active theme             │
-│ never  IP address · tokens · hosts · project, branch, MR or          │
-│        job names · logs · usernames · e-mail                         │
+│ never  tokens · hosts · project, branch, MR or job names ·           │
+│        logs · usernames · e-mail                                     │
+│ note   the counts carry no IP address; like any server, the receiver │
+│        sees the address the connection comes from                    │
 │                                                                      │
 │ see it glabby telemetry show                                         │
 │ change config set-telemetry on|off  ·  DO_NOT_TRACK=1 always wins    │

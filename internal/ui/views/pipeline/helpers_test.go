@@ -8,11 +8,11 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab/gitlabtest"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab/gitlabtest"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 // wantAll fails unless out contains every substring.

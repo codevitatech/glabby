@@ -77,7 +77,7 @@ func checkExit(t *testing.T, hung string, end func(s *session)) {
 	gl := newFake(t, true, script)
 	w := newWorld(t, gl)
 	s := w.start()
-	s.mustSee("glabby", 8*time.Second)
+	s.mustSeeUI(8 * time.Second)
 	if hung == "trace" {
 		s.drive([]string{"?#1428", "\r", "?compile", "\r"})
 	}
@@ -144,7 +144,7 @@ func TestDebugLogHoldsNoTokenAndNoEscapes(t *testing.T) {
 				gitRepo(t, w, originURL(strings.ReplaceAll(c.remote, "HOST", w.gl.addr())))
 			}
 			s := w.start("--debug")
-			s.mustSee("glabby", 8*time.Second)
+			s.mustSeeUI(8 * time.Second)
 			ready := "#1428"
 			if c.remote != "" {
 				ready = "alice" // no project: the picker

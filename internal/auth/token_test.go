@@ -11,8 +11,8 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
 )
 
 type fakeKeyring struct {
@@ -559,4 +559,24 @@ func TestOtherHostEntry(t *testing.T) {
 func TestMain(m *testing.M) {
 	keyring.MockInit() // no test may reach the real OS keyring
 	os.Exit(m.Run())
+}
+
+func TestKeyringRefusedDebugLogIsSanitised(t *testing.T) {
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	defer slog.SetDefault(old)
+	name := "w\u009bork\u202e"
+	k := &fakeKeyring{data: map[string]string{app.Name + "/" + name: `{"host":"other.example","token":"t"}`}}
+	r := Resolver{Getenv: func(string) string { return "" }, Keyring: k}
+	_, _, _ = r.Token(config.Context{Name: name, Host: "gitlab.com"})
+	out := buf.String()
+	if !strings.Contains(out, "\"context\":\"w\ufffd") || !strings.Contains(out, "keyring token refused") {
+		t.Errorf("context not logged through Ident: %q", out)
+	}
+	for _, bad := range []string{"\u009b", "\u202e", `\u009b`, `\u202e`} {
+		if strings.Contains(out, bad) {
+			t.Errorf("raw %q in debug log: %s", bad, out)
+		}
+	}
 }

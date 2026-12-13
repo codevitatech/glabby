@@ -2,6 +2,7 @@ package ui
 
 import (
 	"io"
+	"os"
 	"sync"
 )
 
@@ -37,3 +38,11 @@ func (s *SyncWriter) Read(p []byte) (int, error) { return s.w.Read(p) }
 
 // Close passes through (term.File).
 func (s *SyncWriter) Close() error { return s.w.Close() }
+
+// File returns the underlying file, or nil when it is not one. A child process
+// that takes over the terminal (the AI tool session) must get the file itself,
+// not a pipe through this writer.
+func (s *SyncWriter) File() *os.File {
+	f, _ := s.w.(*os.File)
+	return f
+}

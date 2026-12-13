@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // The oracle is independent of the code: one anchored regexp per type and
@@ -16,6 +16,7 @@ const (
 	oSeg    = `[A-Za-z0-9_][A-Za-z0-9._+-]*`
 	oSemver = `[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?`
 	oBase   = `[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?/api/v4/projects/[1-9][0-9]*/packages`
+	oHost   = `[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?`
 	oLower  = `[a-z0-9-]+`
 	oHostTf = `[a-z0-9][a-z0-9.-]*\.[a-z0-9.-]*[a-z0-9](?::[0-9]{1,5})?`
 	oNuget  = `[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?`
@@ -29,7 +30,7 @@ func templates() map[string]string {
 		"nuget/dotnet":               p(`dotnet add package %s --version %s --source https://%s/nuget/index.json`, oSeg, oNuget, oBase),
 		"maven/maven":                p(`<dependency><groupId>%[1]s</groupId><artifactId>%[1]s</artifactId><version>%[1]s</version></dependency>`, oSeg),
 		"maven/gradle":               p(`implementation\( "%[1]s:%[1]s:%[1]s" \)`, oSeg),
-		"pypi/pip":                   p(`PIP_INDEX_URL="https://__token__:\$GITLAB_TOKEN@%s/pypi/simple" pip install --only-binary=:all: %s==%s`, oBase, oSeg, oPyPI),
+		"pypi/pip":                   p(`\(f=\$\(mktemp\) && trap 'rm -f "\$f"' EXIT && trap 'exit 130' INT HUP TERM && printf 'machine %%s login __token__ password %%s\\n' %[1]s "\$GITLAB_TOKEN" >\| "\$f" && NETRC="\$f" PIP_INDEX_URL="https://%[2]s/pypi/simple" pip install --only-binary=:all: %[3]s==%[4]s\)`, oHost, oBase, oSeg, oPyPI),
 		"composer/composer":          p(`composer require %[1]s/%[1]s:%[1]s`, oSeg),
 		"conan/conan":                p(`conan install --requires=%s/[0-9A-Za-z][0-9A-Za-z._-]* -r gitlab`, oSeg),
 		"helm/helm":                  p(`helm pull %s --version v?%s --repo https://%s/helm/%s`, oSeg, oSemver, oBase, oSeg),
@@ -92,6 +93,7 @@ func FuzzPackageIsShellSafe(f *testing.F) {
 				t.Fatalf("%s/%s accepted outside its template: %q", typ, fm.Label, fm.Text)
 			}
 			assertContext(t, typ, fm.Text, name, version, host, projectPath)
+			assertNetrcHost(t, typ, fm.Text)
 		}
 	})
 }
@@ -143,4 +145,22 @@ func FuzzImage(f *testing.F) {
 			}
 		}
 	})
+}
+
+var (
+	netrcHostRe = regexp.MustCompile(`printf 'machine %s login __token__ password %s\\n' (\S+) `)
+	indexHostRe = regexp.MustCompile(`PIP_INDEX_URL="https://([^/"]+)/`)
+)
+
+// assertNetrcHost ties the netrc host to the host of the index URL (the Go
+// regexp has no back-reference): the credentials go to the host pip talks to.
+func assertNetrcHost(t *testing.T, typ, text string) {
+	t.Helper()
+	if typ != "pypi" {
+		return
+	}
+	n, u := netrcHostRe.FindStringSubmatch(text), indexHostRe.FindStringSubmatch(text)
+	if n == nil || u == nil || n[1] != strings.SplitN(u[1], ":", 2)[0] {
+		t.Fatalf("netrc host and index host differ: %q", text)
+	}
 }

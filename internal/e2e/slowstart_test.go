@@ -51,9 +51,7 @@ func TestSlowStartupCheckStartsTheUI(t *testing.T) {
 	if n := gl.count("scopes"); n < 1 || n > 3 {
 		t.Fatalf("%d token checks", n)
 	}
-	if peak := s.peakRSSKiB(); peak > peakRSSLimitKiB {
-		t.Fatalf("peak RSS %d KiB is over %d KiB", peak, peakRSSLimitKiB)
-	}
+	s.checkPeakRSS(t)
 	cleanScreen(t, s, false)
 	s.quit()
 	w.mustNotLeak()

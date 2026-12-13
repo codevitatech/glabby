@@ -10,9 +10,9 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
 )
 
 // fillStrings gives every string reachable in v a distinctive value and

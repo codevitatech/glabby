@@ -188,3 +188,25 @@ func TestHintsWidth(t *testing.T) {
 		t.Fatalf("got %d, want 27", got)
 	}
 }
+
+func TestDirtyAllowsOnlySGRAndNewline(t *testing.T) {
+	if Dirty("\x1b[1;38;5;12mhi\x1b[0m\nthere") {
+		t.Error("SGR and newline must be clean")
+	}
+	for name, frame := range map[string]string{
+		"erase":   "a\x1b[2Jb",
+		"cursor":  "a\x1b[1;1Hb",
+		"bel":     "a\x07b",
+		"bidi":    "a\u202eb",
+		"isolate": "a\u2066b",
+		"c1":      "a\u009bb",
+		"zwsp":    "a\u200bb", "ls": "a\u2028b", "nbsp": "a\u00a0b",
+		"nul":  "a\x00b",
+		"osc":  "a\x1b]0;x\x07b",
+		"bare": "a\x1bb",
+	} {
+		if !Dirty(frame) {
+			t.Errorf("%s: %q must be dirty", name, frame)
+		}
+	}
+}

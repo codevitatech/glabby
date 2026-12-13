@@ -4,6 +4,63 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [1.1.0] - 2026-12-13
+
+### Changed
+
+- The project moved to gitlab.com/codevita-solutions/glabby (GitHub:
+  codevitatech/glabby; site: https://codevita.solutions/glabby/). Install with
+  `go install gitlab.com/codevita-solutions/glabby/cmd/glabby@latest`; the old
+  path stays at v1.0.0.
+- Release binaries are built with Go 1.27.5, which fixes standard-library
+  vulnerabilities in `net/http` and `encoding/json` that glabby can reach.
+- The download links in the README count each download and then redirect to
+  the file on GitLab. No address or other data is stored; see
+  [PRIVACY.md](PRIVACY.md).
+
+### Added
+
+- `:runners` lists the instance runners on demand.
+- Environments show when a refresh fails instead of keeping old data silently.
+- PRIVACY.md: what telemetry and download counting send and keep, and what they
+  never do.
+
+### Fixed
+
+- A write whose answer is very large is no longer reported as failed after it
+  succeeded.
+- A project group that fails to load is shown even when other rows exist.
+- The instance section of `:runners` scrolls instead of sticking to the bottom.
+- No blank terminal while the token is checked at start-up; the number of
+  entries read from the config and recent-projects files is capped.
+- A recent-projects file holding `null` no longer stops glabby.
+- On older GitLab servers, a field found missing for one kind of list is no
+  longer dropped from the others.
+
+### Security
+
+- The pip install command no longer lets a direct-URL dependency of a wheel
+  see the token.
+- State and config files are opened without following links, and the opened
+  file is checked; syncing a directory after a write cannot hang on a FIFO.
+- Control characters in host, context and config file names are cleaned before
+  they are drawn or reported.
+- The telemetry question says exactly what the payload holds.
+- More fuzz tests with independent checks: write errors, downloads, redirects,
+  state files and glab host matching.
+
+### Experimental (opt-in)
+
+- `failure-prompt`: `P` on a failed job (log, `:jobs`, pipeline graph) opens a
+  preview of a prompt built from the job log, the CI job definition and the
+  changed files, with secrets masked and CI text fenced as untrusted; `y` copies
+  it.
+- `ai-handoff`: `a` in that preview hands the prompt to an AI tool you already
+  use, set in `ai.command` (an argument list, no shell). glabby calls no AI
+  service and holds no AI key; the tool runs in a new empty folder by default.
+
 ## [1.0.0] - 2026-12-02
 
 First public release.
@@ -38,4 +95,5 @@ First public release.
 - Server text is cleaned before it is drawn; API answers are bounded in size,
   items and time; copied commands are built from strictly checked names only.
 
-[1.0.0]: https://gitlab.com/yagizkambak/glabby/-/releases/v1.0.0
+[1.1.0]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.1.0
+[1.0.0]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.0.0

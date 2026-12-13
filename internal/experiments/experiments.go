@@ -7,12 +7,18 @@ import (
 	"strings"
 )
 
-// Celebrate is the one known experiment.
-const Celebrate = "celebrate"
+const (
+	// Celebrate enables the celebration experiment.
+	Celebrate = "celebrate"
+	// AIHandoff enables the AI handoff experiment.
+	AIHandoff = "ai-handoff"
+	// FailurePrompt names the failure-prompt experiment.
+	FailurePrompt = "failure-prompt"
+)
 
 // Known returns every experiment name, sorted.
 func Known() []string {
-	return []string{Celebrate}
+	return []string{AIHandoff, Celebrate, FailurePrompt}
 }
 
 // Parse splits names into the set of known experiments and the unknown names

@@ -3,7 +3,7 @@ package ui
 import (
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
 )
 
 // PollInterval is the context's poll interval, but never shorter than floor, the

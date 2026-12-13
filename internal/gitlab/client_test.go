@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
 func TestRESTUsesBearer(t *testing.T) {

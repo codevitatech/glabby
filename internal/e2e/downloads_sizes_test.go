@@ -89,9 +89,7 @@ func checkLyingSize(t *testing.T, kind fileKind, serve func(http.ResponseWriter,
 	if !w.waitDirEmpty() {
 		t.Fatalf("files left behind: %v", w.dlDirFiles())
 	}
-	if peak := s.peakRSSKiB(); peak > peakRSSLimitKiB {
-		t.Fatalf("peak RSS %d KiB", peak)
-	}
+	s.checkPeakRSS(t)
 	cleanScreen(t, s, true)
 	s.quit()
 }
@@ -156,7 +154,7 @@ func TestDownloadTooBigForTheLimit(t *testing.T) {
 	w := newWorld(t, gl)
 	w.writeConfig(w.config(testProject, "download_max_size: 64KiB\n"))
 	s := w.start()
-	s.mustSee("glabby", 8*time.Second)
+	s.mustSeeUI(8 * time.Second)
 	s.drive([]string{"?#1428", "\r", "?compile", "d", "?Download artifact"})
 	mark := s.rawLen()
 	s.send("\r")
@@ -167,6 +165,38 @@ func TestDownloadTooBigForTheLimit(t *testing.T) {
 	}
 	if n := gl.count("artifact"); n != 0 {
 		t.Fatalf("%d requests for a file above the limit", n)
+	}
+	if !w.waitDirEmpty() {
+		t.Fatalf("files left behind: %v", w.dlDirFiles())
+	}
+	cleanScreen(t, s, true)
+	s.quit()
+}
+
+func TestDownloadLimitAfterOpen(t *testing.T) {
+	t.Parallel()
+	gl := newFake(t, true, both(
+		answerOn("gql:artifacts", func(w http.ResponseWriter, _ *http.Request) {
+			jsonOK(w, []byte(artifactList("small.zip", listedSize)))
+		}),
+		answerOn("artifact", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Length", strconv.Itoa(128<<10))
+			pump(w, r, []byte(strings.Repeat("x", 64<<10)), 128<<10)
+		}),
+	))
+	w := newWorld(t, gl)
+	w.writeConfig(w.config(testProject, "download_max_size: 64KiB\n"))
+	s := w.start()
+	s.mustSeeUI(8 * time.Second)
+	s.drive([]string{"?#1428", "\r", "?compile", "d", "?FILE", "\r"})
+	mark := s.rawLen()
+	s.send("\r")
+
+	if got := s.outcome(mark, 8*time.Second); got != "download failed" {
+		t.Fatalf("outcome %q; want a failure\n%s", got, tail(plainText(s.rawFrom(mark)), 500))
+	}
+	if n := gl.count("artifact"); n != 1 {
+		t.Fatalf("download requests %d; want one request after the file was opened", n)
 	}
 	if !w.waitDirEmpty() {
 		t.Fatalf("files left behind: %v", w.dlDirFiles())

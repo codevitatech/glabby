@@ -9,7 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 type saveLog struct {

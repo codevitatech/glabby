@@ -7,10 +7,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/download"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab/gitlabtest"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/download"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab/gitlabtest"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
 func TestDownloadPart(t *testing.T) {

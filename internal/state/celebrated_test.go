@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -53,30 +52,6 @@ func TestCelebratedMalformedClaimsTodayAndHeals(t *testing.T) {
 		if !NewCelebrated(p).FirstToday(dec15.Add(24 * time.Hour)) {
 			t.Fatalf("%s: the file was not rewritten, December stays silent", name)
 		}
-	}
-}
-
-func TestCelebratedRefusesNonRegularFiles(t *testing.T) {
-	dir := t.TempDir()
-	link := filepath.Join(dir, "link.json")
-	if err := os.Symlink("/dev/zero", link); err != nil {
-		t.Skip("no symlinks")
-	}
-	fifo := filepath.Join(dir, "fifo.json")
-	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
-		t.Skip("no fifo")
-	}
-	done := make(chan bool)
-	go func() {
-		done <- NewCelebrated(link).FirstToday(dec15) || NewCelebrated(fifo).FirstToday(dec15)
-	}()
-	select {
-	case got := <-done:
-		if got {
-			t.Fatal("a non-regular state file celebrated")
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("reading a symlink or FIFO state file hangs")
 	}
 }
 

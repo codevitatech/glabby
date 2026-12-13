@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // oldServer refuses introspection and answers like graphql-ruby when a query
@@ -216,7 +216,7 @@ func TestTagsRetryChangesTheOrderToo(t *testing.T) {
 		}
 	})
 	const id = "gid://gitlab/ContainerRepository/1"
-	if _, err := c.ListImageTags(context.Background(), id, ListTagsOptions{After: "CUR"}); err == nil || len(sorts) != 1 {
+	if _, err := c.ListImageTags(context.Background(), id, ListTagsOptions{After: tagCursor(sortPublished, "CUR")}); err == nil || len(sorts) != 1 {
 		t.Fatalf("page 2: sorts %v, err %v; want the error after one request", sorts, err)
 	}
 	if _, err := c.ListImageTags(context.Background(), id, ListTagsOptions{}); err != nil || len(sorts) != 3 || sorts[1] != sortPublished || sorts[2] != sortByName {
@@ -312,9 +312,207 @@ func TestMissingTextsAreAnchored(t *testing.T) {
 		"Field 'approvalsRequired' doesn't exist on type 'MergeRequest' (Did you ...)": 1,
 	} {
 		c := &client{}
-		learned := c.learnMissing(query, &GraphQLError{Messages: []string{msg}})
+		learned := c.learnMissing(query, []string{"HelmFileMetadata", "MergeRequest"}, &GraphQLError{Messages: []string{msg}})
 		if learned != (want > 0) || len(c.missing) != want {
 			t.Errorf("%q: learned %v, %v", msg, learned, c.missing)
 		}
+		other := &client{}
+		if other.learnMissing(query, []string{"Package"}, &GraphQLError{Messages: []string{msg}}) || len(other.missing) != 0 {
+			t.Errorf("%q: wrong type learned %v", msg, other.missing)
+		}
+	}
+}
+
+const pkgStatusMissing = `{"errors":[{"message":"Field 'status' doesn't exist on type 'Package'"}]}`
+
+// A missing-field error on one query must not drop that field on a type the
+// query does not select (the MR query selects pipeline status, never Package).
+func TestLearnedFieldIsTiedToSelectedType(t *testing.T) {
+	t.Run("mr list teaches nothing for Package", checkMRListLeavesPackageStatus)
+	t.Run("group image repos teach nothing for Project", func(t *testing.T) {
+		var reqs []gqlRequest
+		c := registryServer(t, "", &reqs, constBody(`{"errors":[{"message":"Field 'containerRegistryEnabled' doesn't exist on type 'Project'"}]}`))
+		_, err := c.ListImageRepositories(context.Background(), model.Scope{Path: "g", Group: true}, "", "")
+		if err == nil || len(reqs) != 1 || len(raw(c).missing) != 0 {
+			t.Fatalf("reqs %d, missing %v, err %v", len(reqs), raw(c).missing, err)
+		}
+	})
+	t.Run("packages query teaches Package.status", checkPackagesTeachesPackageStatus)
+}
+
+func checkMRListLeavesPackageStatus(t *testing.T) {
+	var reqs []gqlRequest
+	c := registryServer(t, "", &reqs, func(req gqlRequest) string {
+		if strings.Contains(req.Query, "mergeRequests(") {
+			return pkgStatusMissing
+		}
+		status := ""
+		if strings.Contains(req.Query, "status ") {
+			status = "ERROR"
+		}
+		return pkgHead + `{"id":"` + pkgGID + `","name":"bad","version":"1.0.0","packageType":"PYPI","status":"` + status + `"}` + pkgTail
+	})
+	if _, err := c.ListMergeRequests(context.Background(), "g/p", ListMergeRequestsOptions{}); err == nil {
+		t.Fatal("expected MR error")
+	}
+	if len(reqs) != 1 || len(raw(c).missing) != 0 {
+		t.Fatalf("reqs %d, missing %v; want 1 request and nothing learned", len(reqs), raw(c).missing)
+	}
+	page, err := c.ListPackages(context.Background(), model.Scope{Path: "g/p"}, ListPackagesOptions{})
+	if err != nil || len(page.Items) != 1 || page.Items[0].Status != "error" {
+		t.Fatalf("packages after MR error: %+v, err = %v", page.Items, err)
+	}
+}
+
+func checkPackagesTeachesPackageStatus(t *testing.T) {
+	var reqs []gqlRequest
+	c := registryServer(t, "", &reqs, func(req gqlRequest) string {
+		if strings.Contains(req.Query, "status ") {
+			return pkgStatusMissing
+		}
+		return pkgHead + `{"id":"` + pkgGID + `","name":"ok","version":"1.0.0","packageType":"PYPI"}` + pkgTail
+	})
+	page, err := c.ListPackages(context.Background(), model.Scope{Path: "g/p"}, ListPackagesOptions{})
+	if err != nil || len(page.Items) != 1 || len(reqs) != 2 {
+		t.Fatalf("reqs %d, items %+v, err %v", len(reqs), page.Items, err)
+	}
+	if !raw(c).missing[[2]string{"Package", "status"}] || !strings.Contains(reqs[1].Query, "statusMessage") {
+		t.Fatalf("missing = %v, query =\n%s", raw(c).missing, reqs[1].Query)
+	}
+}
+
+// An answer that teaches nothing new (a cross-type field, or a field already
+// omitted) never triggers a second identical request.
+func TestUnchangedRebuildIsNotSentTwice(t *testing.T) {
+	var reqs []gqlRequest
+	c := registryServer(t, "", &reqs, constBody(pkgStatusMissing))
+
+	// First MR call: Package is not selected by MRs, so 1 request.
+	_, err := c.ListMergeRequests(context.Background(), "g/p", ListMergeRequestsOptions{})
+	if err == nil || len(reqs) != 1 {
+		t.Fatalf("MR call: %d requests, err = %v; want 1", len(reqs), err)
+	}
+
+	// First packages call: learns Package.status and retries without it (2 requests).
+	reqs = nil
+	_, err = c.ListPackages(context.Background(), model.Scope{Path: "g/p"}, ListPackagesOptions{})
+	if err == nil || len(reqs) != 2 {
+		t.Fatalf("packages call 1: %d requests, err = %v; want 2", len(reqs), err)
+	}
+
+	// Second packages call: Package.status is already omitted, so 1 request.
+	reqs = nil
+	_, err = c.ListPackages(context.Background(), model.Scope{Path: "g/p"}, ListPackagesOptions{})
+	if err == nil || len(reqs) != 1 {
+		t.Fatalf("packages call 2: %d requests, err = %v; want 1", len(reqs), err)
+	}
+
+	// Even when learnMissing reports a missing optional field, an unchanged
+	// rebuilt query is never sent a second time.
+	reqs = nil
+	fixed := func() string { return "query { package { status } }" }
+	var out struct{}
+	err = raw(c).graphqlOptional(context.Background(), []string{"Package"}, fixed, nil, &out)
+	if err == nil || len(reqs) != 1 {
+		t.Fatalf("unchanged rebuild: %d requests, err = %v; want 1", len(reqs), err)
+	}
+}
+
+// When another tags list learns publishedAt missing (or sort rejected) after
+// page 1 was loaded, asking for page 2 with page 1's cursor restarts from page
+// 1 in NAME_ASC order instead of sending a PUBLISHED_AT_DESC cursor to NAME_ASC.
+func TestTagsNextPageRestartsAfterLearnedPublishedAt(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  string
+	}{
+		{"publishedAt missing", `{"errors":[{"message":"Field 'publishedAt' doesn't exist on type 'ContainerRepositoryTag'"}]}`},
+		{"sort rejected", `{"errors":[{"message":"Variable $sort of type ContainerRepositoryTagSort was provided invalid value"}]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checkTagsNextPageRestarts(t, tc.err)
+		})
+	}
+}
+
+func tagsOrderSwitchBody(teach *bool, errJSON string) func(gqlRequest) string {
+	return func(req gqlRequest) string {
+		if !*teach {
+			// A server cursor that starts with the other sort's name must still be
+			// recognised as belonging to PUBLISHED_AT_DESC.
+			return `{"data":{"containerRepository":{"tags":{"pageInfo":{"hasNextPage":true,"endCursor":"NAME_ASC:pub-c1"},"nodes":[{"name":"newest-1"}]}}}}`
+		}
+		if strings.Contains(req.Query, "publishedAt") || req.Variables["sort"] == sortPublished {
+			return errJSON
+		}
+		if req.Variables["after"] == "name-c1" {
+			return `{"data":{"containerRepository":{"tags":{"pageInfo":{"hasNextPage":true,"endCursor":""},"nodes":[{"name":"alpha-2"}]}}}}`
+		}
+		return `{"data":{"containerRepository":{"tags":{"pageInfo":{"hasNextPage":true,"endCursor":"name-c1"},"nodes":[{"name":"alpha-1"}]}}}}`
+	}
+}
+
+func checkTagsNextPageRestarts(t *testing.T, errJSON string) {
+	t.Helper()
+	const otherRepoGID = "gid://gitlab/ContainerRepository/9000030"
+	teach := false
+	var reqs []gqlRequest
+	c := registryServer(t, "", &reqs, tagsOrderSwitchBody(&teach, errJSON))
+
+	page1, err := c.ListImageTags(context.Background(), repoGID, ListTagsOptions{})
+	if err != nil || page1.Next == "" || page1.Restarted || reqs[0].Variables["sort"] != sortPublished {
+		t.Fatalf("page1: %+v, err %v, reqs %+v", page1, err, reqs)
+	}
+
+	// While the order stays PUBLISHED_AT_DESC, the colon-bearing cursor is sent back intact.
+	reqs = nil
+	if _, err := c.ListImageTags(context.Background(), repoGID, ListTagsOptions{After: page1.Next}); err != nil || reqs[0].Variables["after"] != "NAME_ASC:pub-c1" {
+		t.Fatalf("same-order cursor: vars %v, err %v", reqs[0].Variables, err)
+	}
+
+	teach = true
+	if _, err := c.ListImageTags(context.Background(), otherRepoGID, ListTagsOptions{}); err != nil {
+		t.Fatalf("other list: %v", err)
+	}
+
+	reqs = nil
+	page2, err := c.ListImageTags(context.Background(), repoGID, ListTagsOptions{After: page1.Next})
+	_, hasAfter := reqs[0].Variables["after"]
+	if err != nil || len(reqs) != 1 || hasAfter || reqs[0].Variables["sort"] != sortByName {
+		t.Fatalf("restarted page: reqs %+v, err %v", reqs, err)
+	}
+	if !page2.Restarted || len(page2.Items) != 1 || page2.Items[0].Name != "alpha-1" || page2.Next == "" {
+		t.Fatalf("restarted items: %+v", page2)
+	}
+
+	checkTagsContinuedNameOrder(t, c, &reqs, page2.Next)
+}
+
+func checkTagsContinuedNameOrder(t *testing.T, c Client, reqs *[]gqlRequest, after string) {
+	t.Helper()
+	*reqs = nil
+	page3, err := c.ListImageTags(context.Background(), repoGID, ListTagsOptions{After: after})
+	if err != nil || len(*reqs) != 1 || (*reqs)[0].Variables["after"] != "name-c1" || (*reqs)[0].Variables["sort"] != sortByName {
+		t.Fatalf("next name page: reqs %+v, err %v", *reqs, err)
+	}
+	// hasNextPage with an empty endCursor leaves Next empty instead of a bare sort prefix.
+	if len(page3.Items) != 1 || page3.Items[0].Name != "alpha-2" || page3.Next != "" {
+		t.Fatalf("next name items: %+v", page3)
+	}
+}
+
+// A server that repeats an already-learned ContainerRepositoryTag field gets
+// no second identical request.
+// A field learned missing is no longer asked for, so a repeated answer teaches
+// nothing and the first page is not asked twice.
+func TestTagsLearnedFieldIsNotAskedAgain(t *testing.T) {
+	var reqs []gqlRequest
+	c := registryServer(t, "", &reqs, constBody(`{"errors":[{"message":"Field 'publishedAt' doesn't exist on type 'ContainerRepositoryTag'"}]}`))
+	if _, err := c.ListImageTags(context.Background(), repoGID, ListTagsOptions{}); err == nil || len(reqs) != 2 {
+		t.Fatalf("first call: %d requests, err %v; want 2", len(reqs), err)
+	}
+	reqs = nil
+	if _, err := c.ListImageTags(context.Background(), repoGID, ListTagsOptions{}); err == nil || len(reqs) != 1 {
+		t.Fatalf("repeat call: %d requests, err %v; want 1", len(reqs), err)
 	}
 }

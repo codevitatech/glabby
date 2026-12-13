@@ -11,10 +11,10 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 // MarkerWidth is the width of the selection marker column ("▌ ").

@@ -14,16 +14,16 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab/gitlabtest"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest/viewtest"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab/gitlabtest"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest/viewtest"
 )
 
 var fixedNow = time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
@@ -99,7 +99,11 @@ func run(v *View, cmd tea.Cmd) (*View, []tea.Msg) {
 		msg := c()
 		if b, ok := msg.(tea.BatchMsg); ok {
 			for _, bc := range b {
-				out = append(out, bc())
+				bm := bc()
+				out = append(out, bm)
+				nv, next := v.Update(bm)
+				v = nv.(*View)
+				queue = append(queue, next)
 			}
 			continue
 		}
@@ -150,7 +154,7 @@ func TestRunnersStatusCells(t *testing.T) {
 		}
 	}
 	sum := uitest.Strip(v.Summary(80))
-	if want := "4 project/group   ● 2 online  ⏸ 1 paused  ○ 1 offline   + instance runners"; sum != want {
+	if want := "4 project/group   ● 2 online  ⏸ 1 paused  ○ 1 offline   + instance"; sum != want {
 		t.Fatalf("Summary = %q, want %q", sum, want)
 	}
 }
@@ -184,12 +188,15 @@ func TestRunnersInstanceFetchedOnlyOnI(t *testing.T) {
 	f := &gitlabtest.Fake{
 		RunnerJobsFn:           func(context.Context, int, int) ([]model.ProjectJob, error) { return nil, nil },
 		CountInstanceRunnersFn: func(context.Context, string) (int, error) { return 7, nil },
+		ListInstanceRunnersFn: func(context.Context, string, int) (model.Page[model.Runner], error) {
+			return model.Page[model.Runner]{Items: []model.Runner{{ID: 900, Description: "instance-one", Type: "instance_type", Status: "online"}}, Total: 7, Next: ""}, nil
+		},
 	}
 	v := loaded(newTestViewWith(f, true), fixtures())
 	v, _ = key(v, "j")
 	v, _ = key(v, "k")
-	if got := f.CallNames(); contains(got, "CountInstanceRunners") {
-		t.Fatalf("count fetched without i: %v", got)
+	if got := f.CallNames(); contains(got, "CountInstanceRunners") || contains(got, "ListInstanceRunners") {
+		t.Fatalf("instance data fetched without i: %v", got)
 	}
 	if !strings.Contains(uitest.Strip(v.View(118, 23)), "hidden · i counts them") {
 		t.Fatalf("expected hidden hint:\n%s", uitest.Strip(v.View(118, 23)))
@@ -199,10 +206,11 @@ func TestRunnersInstanceFetchedOnlyOnI(t *testing.T) {
 	if n := count(f.CallNames(), "CountInstanceRunners"); n != 1 {
 		t.Fatalf("count calls = %d", n)
 	}
-	if out := uitest.Strip(v.View(118, 23)); !strings.Contains(out, "instance runners (gitlab.com shared): 7 online · i hides count") {
+	if out := uitest.Strip(v.View(118, 23)); !strings.Contains(out, "instance runners · gitlab.com · 7 online of 7") ||
+		!strings.Contains(out, "instance-one") {
 		t.Fatalf("shown line missing:\n%s", out)
 	}
-	if got := uitest.Strip(v.Summary(100)); !strings.Contains(got, "+ 7 instance runners") {
+	if got := uitest.Strip(v.Summary(100)); !strings.Contains(got, "4 runners + 1 instance") {
 		t.Fatalf("summary = %q", got)
 	}
 	v, cmd = key(v, "i") // hide
@@ -213,9 +221,253 @@ func TestRunnersInstanceFetchedOnlyOnI(t *testing.T) {
 	if cmd != nil || count(f.CallNames(), "CountInstanceRunners") != 1 {
 		t.Fatalf("refetched: %v", f.CallNames())
 	}
-	if !strings.Contains(uitest.Strip(v.View(118, 23)), "7 online · i hides count") {
+	if !strings.Contains(uitest.Strip(v.View(118, 23)), "7 online of 7") {
 		t.Fatal("cached count not shown")
 	}
+}
+
+func TestRunnersInstancePageTwoOnCloseBracket(t *testing.T) {
+	pages := 0
+	f := &gitlabtest.Fake{
+		CountInstanceRunnersFn: func(context.Context, string) (int, error) { return 101, nil },
+		ListInstanceRunnersFn: func(_ context.Context, _ string, page int) (model.Page[model.Runner], error) {
+			pages++
+			if page == 1 {
+				return model.Page[model.Runner]{Items: []model.Runner{{ID: 900, Description: "instance-one", Type: "instance_type", Status: "online"}}, Total: 101, Next: "2"}, nil
+			}
+			return model.Page[model.Runner]{Items: []model.Runner{{ID: 901, Description: "instance-two", Type: "instance_type", Status: "online"}}, Total: 101, Next: ""}, nil
+		},
+	}
+	v := loaded(newTestViewWith(f, true), fixtures())
+	v, cmd := key(v, "i")
+	v, _ = run(v, cmd)
+	v.cur.Sel = len(v.projectVisible())
+	v, cmd = key(v, "]")
+	v, _ = run(v, cmd)
+	if pages != 2 {
+		t.Fatalf("page requests = %d", pages)
+	}
+	out := uitest.Strip(v.View(118, 23))
+	if !strings.Contains(out, "instance-two") || strings.Contains(out, "… 100 more") {
+		t.Fatalf("page 2 wrong:\n%s", out)
+	}
+}
+
+func TestRunnersInstanceFilterAppliesAcrossSections(t *testing.T) {
+	f := &gitlabtest.Fake{
+		CountInstanceRunnersFn: func(context.Context, string) (int, error) { return 1, nil },
+		ListInstanceRunnersFn: func(context.Context, string, int) (model.Page[model.Runner], error) {
+			return model.Page[model.Runner]{Items: []model.Runner{{ID: 900, Description: "gpu-instance", Type: "instance_type", Status: "online"}}, Total: 1}, nil
+		},
+	}
+	v := loaded(newTestViewWith(f, true), fixtures())
+	v, cmd := key(v, "i")
+	v, _ = run(v, cmd)
+	v, _ = key(v, "/")
+	for _, r := range "gpu" {
+		v, _ = key(v, string(r))
+	}
+	v, _ = key(v, "enter")
+	out := uitest.Strip(v.View(118, 23))
+	if !strings.Contains(out, "gpu-instance") || strings.Contains(out, "idle-runner") {
+		t.Fatalf("filter did not span both sections:\n%s", out)
+	}
+	if !strings.Contains(out, "1 online of 1") {
+		t.Fatalf("heading did not use matching rows:\n%s", out)
+	}
+}
+
+func TestRunnersInstanceHintAndErrorKeepProjectRows(t *testing.T) {
+	f := &gitlabtest.Fake{
+		CountInstanceRunnersFn: func(context.Context, string) (int, error) { return 3, nil },
+		ListInstanceRunnersFn: func(context.Context, string, int) (model.Page[model.Runner], error) {
+			return model.Page[model.Runner]{}, errors.New("boom")
+		},
+	}
+	v := loaded(newTestViewWith(f, true), fixtures())
+	v, cmd := key(v, "i")
+	v, _ = run(v, cmd)
+	out := uitest.Strip(v.View(118, 23))
+	if !strings.Contains(out, "⚠ could not list instance runners: boom") ||
+		!strings.Contains(out, "idle-runner") {
+		t.Fatalf("read error replaced project rows:\n%s", out)
+	}
+	v.instanceItems = []model.Runner{{ID: 900, Description: "instance-one", Type: "instance_type", Status: "online"}}
+	v.instanceShown = true
+	v.instanceErr = nil
+	v.cur.Sel = len(v.projectVisible())
+	if v.Hints()[3].Label != "pause: admin only" {
+		t.Fatal("instance p hint missing")
+	}
+	_, cmd = key(v, "p")
+	if cmd != nil {
+		t.Fatal("p offered or acted on an instance runner")
+	}
+	v.cur.Sel = 0
+	if v.Hints()[3].Label != "pause/resume" {
+		t.Fatalf("project p hint = %q, want pause/resume", v.Hints()[3].Label)
+	}
+}
+
+func TestRunnersInstanceHeadingUsesCountAndTotal(t *testing.T) {
+	items := make([]model.Runner, 100)
+	for i := range items {
+		items[i] = model.Runner{ID: 900 + i, Description: fmt.Sprintf("instance-%d", i), Type: "instance_type", Status: "online"}
+	}
+	f := &gitlabtest.Fake{
+		CountInstanceRunnersFn: func(context.Context, string) (int, error) { return 201, nil },
+		ListInstanceRunnersFn: func(context.Context, string, int) (model.Page[model.Runner], error) {
+			return model.Page[model.Runner]{Items: items, Total: 250, Next: "2"}, nil
+		},
+	}
+	v := loaded(newTestViewWith(f, true), fixtures())
+	v, cmd := key(v, "i")
+	batch := cmd().(tea.BatchMsg)
+	var pageMsg, countResult tea.Msg
+	for _, member := range batch {
+		msg := member()
+		switch msg.(type) {
+		case instancePageMsg:
+			pageMsg = msg
+		case countMsg:
+			countResult = msg
+		}
+	}
+	nv, _ := v.Update(pageMsg)
+	v = nv.(*View)
+	if out := uitest.Strip(v.View(118, 23)); !strings.Contains(out, "instance runners · gitlab.com · counting online of 250") {
+		t.Fatalf("heading before count result:\n%s", out)
+	}
+	nv, _ = v.Update(countResult)
+	v = nv.(*View)
+	if out := uitest.Strip(v.View(118, 23)); !strings.Contains(out, "instance runners · gitlab.com · 201 online of 250") {
+		t.Fatalf("heading used loaded-page counts instead of API counts:\n%s", out)
+	}
+}
+
+func TestRunnersInstanceScrollableFrames(t *testing.T) {
+	setProfile(t)
+	v := loaded(newTestView(), []model.Runner{{
+		ID: 101, Description: "project-runner", Type: "project_type", Status: "online",
+	}})
+	v.instanceShown = true
+	v.instanceKnown = true
+	v.instanceN = 22
+	v.instanceTotal = 22
+	v.instanceListed = true
+	v.instanceItems = make([]model.Runner, 22)
+	for i := range v.instanceItems {
+		v.instanceItems[i] = model.Runner{
+			ID: 900 + i, Description: fmt.Sprintf("instance-%02d", i+1),
+			Type: "instance_type", Status: "online",
+		}
+	}
+
+	// Keep the section heading with the rows it introduces and scroll the
+	// complete list beneath the fixed column header.
+	initial := uitest.Strip(v.View(118, 20))
+	initialLines := strings.Split(initial, "\n")
+	projectLine := lineContaining(initialLines, "project-runner")
+	headingLine := lineContaining(initialLines, "instance runners · gitlab.com · 22 online of 22")
+	if projectLine < 0 || headingLine != projectLine+1 {
+		t.Fatalf("instance heading did not follow project row:\n%s", initial)
+	}
+	uitest.Golden(t, "testdata/instance-list-initial.golden", initial)
+
+	for range 22 {
+		v, _ = key(v, "j")
+	}
+	scrolled := uitest.Strip(v.View(118, 20))
+	scrolledLines := strings.Split(scrolled, "\n")
+	last := lineContaining(scrolledLines, "instance-22")
+	if last < 0 || !strings.Contains(scrolledLines[last], "▌ ") {
+		t.Fatalf("22nd instance runner is not visible and highlighted:\n%s", scrolled)
+	}
+	uitest.Golden(t, "testdata/instance-list-scrolled.golden", scrolled)
+	if strings.Contains(scrolledLines[last], "never") {
+		t.Fatalf("instance row rendered unknown contacted_at as never: %s", scrolledLines[last])
+	}
+}
+
+func TestRunnersInstanceMoreRowLoadsNextPage(t *testing.T) {
+	pages := 0
+	f := &gitlabtest.Fake{
+		ListInstanceRunnersFn: func(_ context.Context, _ string, page int) (model.Page[model.Runner], error) {
+			pages++
+			if page != 2 {
+				t.Fatalf("requested page %d, want 2", page)
+			}
+			return model.Page[model.Runner]{
+				Items: []model.Runner{{ID: 901, Description: "instance-two", Type: "instance_type", Status: "online"}},
+				Total: 101,
+			}, nil
+		},
+	}
+	v := loaded(newTestViewWith(f, true), []model.Runner{{
+		ID: 101, Description: "project-runner", Type: "project_type", Status: "online",
+	}})
+	v.instanceShown = true
+	v.instanceListed = true
+	v.instanceTotal = 101
+	v.instanceNext = "2"
+	v.instanceItems = []model.Runner{{
+		ID: 900, Description: "instance-01", Type: "instance_type", Status: "online",
+	}}
+
+	frame := uitest.Strip(v.View(118, 20))
+	if !strings.Contains(frame, "… 100 more · ] next page (100 per page)") {
+		t.Fatalf("missing more row:\n%s", frame)
+	}
+	v, _ = key(v, "j")
+	v, _ = key(v, "j")
+	frame = uitest.Strip(v.View(118, 20))
+	more := lineContaining(strings.Split(frame, "\n"), "… 100 more")
+	if more < 0 || !strings.Contains(strings.Split(frame, "\n")[more], "▌ ") {
+		t.Fatalf("more row is not selectable:\n%s", frame)
+	}
+	v, cmd := key(v, "]")
+	v, _ = run(v, cmd)
+	if pages != 1 || !strings.Contains(uitest.Strip(v.View(118, 20)), "instance-two") {
+		t.Fatalf("more-row selection did not load page 2:\n%s", uitest.Strip(v.View(118, 20)))
+	}
+}
+
+func TestRunnersInstanceUnknownCellsAndSingularSummary(t *testing.T) {
+	setProfile(t)
+	v := loaded(newTestView(), []model.Runner{{
+		ID: 101, Description: "project-runner", Type: "project_type", Status: "online",
+	}})
+	v.instanceShown = true
+	v.instanceKnown = true
+	v.instanceN = 22
+	v.instanceTotal = 22
+	v.instanceItems = make([]model.Runner, 22)
+	for i := range v.instanceItems {
+		v.instanceItems[i] = model.Runner{
+			ID: 900 + i, Description: fmt.Sprintf("instance-%02d", i+1),
+			Type: "instance_type", Status: "online",
+		}
+	}
+	line := lineContaining(strings.Split(uitest.Strip(v.View(200, 20)), "\n"), "instance-01")
+	if line < 0 {
+		t.Fatal("instance row not rendered")
+	}
+	row := strings.Split(uitest.Strip(v.View(200, 20)), "\n")[line]
+	if strings.Contains(row, "never") || strings.Count(row, "–") < 4 {
+		t.Fatalf("unknown instance cells not rendered as dashes: %s", row)
+	}
+	if got := uitest.Strip(v.Summary(100)); !strings.Contains(got, "1 runner + 22 instance") {
+		t.Fatalf("singular summary = %q", got)
+	}
+}
+
+func lineContaining(lines []string, text string) int {
+	for i, line := range lines {
+		if strings.Contains(line, text) {
+			return i
+		}
+	}
+	return -1
 }
 
 func contains(s []string, x string) bool { return count(s, x) > 0 }
@@ -707,5 +959,17 @@ func wantAction(t *testing.T, msgs []tea.Msg, action string) {
 	t.Helper()
 	if got := viewtest.ToastActions(msgs); !slices.Equal(got, []string{action}) {
 		t.Fatalf("toast actions = %v, want [%s]", got, action)
+	}
+}
+
+func TestInstanceLineDrawsTheNormalisedHost(t *testing.T) {
+	for _, host := range []string{"gitlab.com\u0085", "gitlab.com "} {
+		v := newTestViewWith(&gitlabtest.Fake{}, false)
+		v.deps.Context.Host = host
+		v.instanceShown, v.instanceBusy = true, true
+		line := v.instanceLine(120)
+		if strings.ContainsAny(line, "\u0085 ") || !strings.Contains(line, "gitlab.com") {
+			t.Errorf("host %q drawn raw: %q", host, line)
+		}
 	}
 }

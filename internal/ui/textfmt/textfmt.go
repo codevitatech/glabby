@@ -10,7 +10,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // SanitizeRow is textsafe.Row: it makes untrusted log text safe for a

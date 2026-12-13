@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
 )
 
 // Writer copies text to the clipboard.

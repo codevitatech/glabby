@@ -3,8 +3,8 @@ package gitlab
 import (
 	"context"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
 // boundClient bounds the text of every error the Client returns (see bound).
@@ -76,6 +76,14 @@ func (b boundClient) PipelineInputs(ctx context.Context, project, ref string) ([
 	return wrap2(b.c.PipelineInputs(ctx, project, ref))
 }
 
+func (b boundClient) RepositoryFile(ctx context.Context, project, path, ref string, limit int64) ([]byte, error) {
+	return wrap2(b.c.RepositoryFile(ctx, project, path, ref, limit))
+}
+
+func (b boundClient) CommitChangedFiles(ctx context.Context, project, sha string) ([]string, error) {
+	return wrap2(b.c.CommitChangedFiles(ctx, project, sha))
+}
+
 func (b boundClient) ListMergeRequests(ctx context.Context, project string, opt ListMergeRequestsOptions) (model.Page[model.MergeRequest], error) {
 	return wrap2(b.c.ListMergeRequests(ctx, project, opt))
 }
@@ -138,6 +146,10 @@ func (b boundClient) SetScheduleActive(ctx context.Context, project string, id i
 
 func (b boundClient) ListRunners(ctx context.Context, project string) ([]model.Runner, error) {
 	return wrap2(b.c.ListRunners(ctx, project))
+}
+
+func (b boundClient) ListInstanceRunners(ctx context.Context, project string, page int) (model.Page[model.Runner], error) {
+	return wrap2(b.c.ListInstanceRunners(ctx, project, page))
 }
 
 func (b boundClient) RunnerJobs(ctx context.Context, runnerID int, limit int) ([]model.ProjectJob, error) {

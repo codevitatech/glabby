@@ -5,9 +5,9 @@ import (
 	"context"
 	"sync"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
 var (
@@ -34,6 +34,8 @@ type Fake struct {
 	PlayJobFn               func(ctx context.Context, project string, jobID int, vars []model.Variable) (model.JobState, error)
 	ListRefsFn              func(ctx context.Context, project, query string) ([]model.Ref, error)
 	PipelineInputsFn        func(ctx context.Context, project, ref string) ([]model.PipelineInput, error)
+	RepositoryFileFn        func(ctx context.Context, project, path, ref string, limit int64) ([]byte, error)
+	CommitChangedFilesFn    func(ctx context.Context, project, sha string) ([]string, error)
 	ListMergeRequestsFn     func(ctx context.Context, project string, opt gitlab.ListMergeRequestsOptions) (model.Page[model.MergeRequest], error)
 	ApproveMergeRequestFn   func(ctx context.Context, project string, iid int) error
 	UnapproveMergeRequestFn func(ctx context.Context, project string, iid int) error
@@ -50,6 +52,7 @@ type Fake struct {
 	PlayScheduleFn          func(ctx context.Context, project string, id int) error
 	SetScheduleActiveFn     func(ctx context.Context, project string, id int, active bool) error
 	ListRunnersFn           func(ctx context.Context, project string) ([]model.Runner, error)
+	ListInstanceRunnersFn   func(ctx context.Context, project string, page int) (model.Page[model.Runner], error)
 	CountInstanceRunnersFn  func(ctx context.Context, project string) (int, error)
 	RunnerJobsFn            func(ctx context.Context, runnerID int, limit int) ([]model.ProjectJob, error)
 	SetRunnerPausedFn       func(ctx context.Context, runnerID int, paused bool) error
@@ -152,69 +155,6 @@ func (f *Fake) JobTrace(ctx context.Context, project string, jobID int, offset i
 		return nil, 0, nil
 	}
 	return f.JobTraceFn(ctx, project, jobID, offset)
-}
-
-// ListJobArtifacts records the call and runs ListJobArtifactsFn when set.
-func (f *Fake) ListJobArtifacts(ctx context.Context, project string, jobID int) ([]model.Artifact, error) {
-	f.record("ListJobArtifacts")
-	if f.ListJobArtifactsFn == nil {
-		return nil, nil
-	}
-	return f.ListJobArtifactsFn(ctx, project, jobID)
-}
-
-// DownloadArtifact records the call and runs DownloadArtifactFn when set.
-func (f *Fake) DownloadArtifact(ctx context.Context, project string, jobID int, a model.Artifact, limit int64) (gitlab.ArtifactStream, error) {
-	f.record("DownloadArtifact")
-	if f.DownloadArtifactFn == nil {
-		return gitlab.ArtifactStream{}, nil
-	}
-	return f.DownloadArtifactFn(ctx, project, jobID, a, limit)
-}
-
-// ListPackages records the call and runs ListPackagesFn when set.
-func (f *Fake) ListPackages(ctx context.Context, s model.Scope, opt gitlab.ListPackagesOptions) (model.Page[model.Package], error) {
-	f.record("ListPackages")
-	if f.ListPackagesFn == nil {
-		return model.Page[model.Package]{}, nil
-	}
-	return f.ListPackagesFn(ctx, s, opt)
-}
-
-// GetPackage records the call and runs GetPackageFn when set.
-func (f *Fake) GetPackage(ctx context.Context, id string) (model.PackageDetails, error) {
-	f.record("GetPackage")
-	if f.GetPackageFn == nil {
-		return model.PackageDetails{}, nil
-	}
-	return f.GetPackageFn(ctx, id)
-}
-
-// DownloadPackageFile records the call and runs DownloadPackageFileFn when set.
-func (f *Fake) DownloadPackageFile(ctx context.Context, p model.Package, fl model.PackageFile, limit int64) (gitlab.ArtifactStream, error) {
-	f.record("DownloadPackageFile")
-	if f.DownloadPackageFileFn == nil {
-		return gitlab.ArtifactStream{}, nil
-	}
-	return f.DownloadPackageFileFn(ctx, p, fl, limit)
-}
-
-// ListImageRepositories records the call and runs ListImageRepositoriesFn when set.
-func (f *Fake) ListImageRepositories(ctx context.Context, s model.Scope, name, after string) (model.Page[model.ImageRepository], error) {
-	f.record("ListImageRepositories")
-	if f.ListImageRepositoriesFn == nil {
-		return model.Page[model.ImageRepository]{}, nil
-	}
-	return f.ListImageRepositoriesFn(ctx, s, name, after)
-}
-
-// ListImageTags records the call and runs ListImageTagsFn when set.
-func (f *Fake) ListImageTags(ctx context.Context, repositoryID string, opt gitlab.ListTagsOptions) (model.Page[model.ImageTag], error) {
-	f.record("ListImageTags")
-	if f.ListImageTagsFn == nil {
-		return model.Page[model.ImageTag]{}, nil
-	}
-	return f.ListImageTagsFn(ctx, repositoryID, opt)
 }
 
 // RetryPipeline records the call and runs RetryPipelineFn when set.
@@ -431,6 +371,15 @@ func (f *Fake) ListRunners(ctx context.Context, project string) ([]model.Runner,
 		return nil, nil
 	}
 	return f.ListRunnersFn(ctx, project)
+}
+
+// ListInstanceRunners records the call and runs ListInstanceRunnersFn when set.
+func (f *Fake) ListInstanceRunners(ctx context.Context, project string, page int) (model.Page[model.Runner], error) {
+	f.record("ListInstanceRunners")
+	if f.ListInstanceRunnersFn == nil {
+		return model.Page[model.Runner]{}, nil
+	}
+	return f.ListInstanceRunnersFn(ctx, project, page)
 }
 
 // CountInstanceRunners records the call and runs CountInstanceRunnersFn when set.

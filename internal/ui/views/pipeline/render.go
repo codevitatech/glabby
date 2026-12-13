@@ -5,9 +5,9 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 // View renders the summary header, graph and bottom dock (timeline/log tail and detail box).
@@ -19,6 +19,8 @@ func (v *View) View(width, height int) string {
 	switch {
 	case v.dl.Active():
 		return ui.Overlay(out, v.dl.View(width), width, height)
+	case v.prompt != nil:
+		return ui.Overlay(out, v.prompt.View(width, height), width, height)
 	case v.pending.Active():
 		return ui.Overlay(out, v.pending.View(width), width, height)
 	case v.playForm != nil:

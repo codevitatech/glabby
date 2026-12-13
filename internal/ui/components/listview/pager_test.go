@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
 )
 
 var t0 = time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
@@ -98,5 +98,22 @@ func TestPagerTotalNeverBelowRows(t *testing.T) {
 	p.Apply(p.Reset(), page("", 0, 1, 2, 3), nil, t0)
 	if p.Total != 3 {
 		t.Fatalf("Total = %d", p.Total)
+	}
+}
+
+func TestPagerRestartedPageReplacesRows(t *testing.T) {
+	var p listview.Pager[int]
+	p.Apply(p.Reset(), page("c1", 3, 1, 2), nil, t0)
+	seq, _ := p.Next()
+	restarted := page("n1", 5, 7, 8)
+	restarted.Restarted = true
+	if !p.Apply(seq, restarted, nil, t0) {
+		t.Fatal("answer not applied")
+	}
+	if len(p.Items) != 2 || p.Items[0] != 7 || p.Items[1] != 8 {
+		t.Fatalf("rows %v, want the restarted page alone", p.Items)
+	}
+	if !p.Want(1) {
+		t.Fatal("next page of the new order not wanted")
 	}
 }

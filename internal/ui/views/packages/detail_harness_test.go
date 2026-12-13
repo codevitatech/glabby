@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/download"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab/gitlabtest"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest/viewtest"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/download"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab/gitlabtest"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest/viewtest"
 )
 
 // dharness drives one package screen against a fake client.

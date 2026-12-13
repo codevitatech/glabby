@@ -9,9 +9,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 func TestSearchKey(t *testing.T) {

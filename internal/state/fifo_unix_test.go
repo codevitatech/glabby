@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
-	"gitlab.com/yagizkambak/glabby/internal/fsutil/fsutiltest"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil/fsutiltest"
 )
 
 func TestRecentRefusesFIFO(t *testing.T) {
@@ -18,7 +18,13 @@ func TestRecentRefusesFIFO(t *testing.T) {
 			if _, err := r.List("work"); !errors.Is(err, fsutil.ErrNotRegular) {
 				t.Errorf("List err = %v", err)
 			}
-			if err := r.Add("work", "g/p"); !errors.Is(err, fsutil.ErrNotRegular) {
+		})
+	}
+	// Add must not hang on the FIFO either; it replaces the entry (link first,
+	// so the FIFO itself is still there for the second round).
+	for _, p := range []string{link, fifo} {
+		fsutiltest.Within(t, fifo, func() {
+			if err := (Recent{Path: p}).Add("work", "g/p"); err != nil {
 				t.Errorf("Add err = %v", err)
 			}
 		})

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 func serverInfo(t *testing.T, body string) (model.ServerInfo, error) {

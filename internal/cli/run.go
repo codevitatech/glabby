@@ -16,38 +16,40 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/auth"
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/download"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/project"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
-	"gitlab.com/yagizkambak/glabby/internal/state"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/clipboard"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/about"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/contexts"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/environments"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/jobs"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/mergerequests"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/packages"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/pipelines"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/projects"
-	ratelimitview "gitlab.com/yagizkambak/glabby/internal/ui/views/ratelimit"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/registry"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/runners"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/schedules"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/themes"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/auth"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/download"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/project"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/state"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/clipboard"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/about"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/contexts"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/environments"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/jobs"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/mergerequests"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/packages"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/pipelines"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/projects"
+	ratelimitview "gitlab.com/codevita-solutions/glabby/internal/ui/views/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/registry"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/runners"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/schedules"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/themes"
 )
 
 // scopesTimeout stays above net/http's 10 s TLS handshake timeout, so on a
 // network that drops large ClientHellos the gitlab client can still retry the
 // handshake without the post-quantum key share.
 const scopesTimeout = 20 * time.Second
+
+var errStartupInterrupted = errors.New("startup interrupted")
 
 // clientFactory builds a GitLab client (tests inject fakes).
 type clientFactory func(baseURL, token string, opts ...gitlab.Option) (gitlab.Client, error)
@@ -73,17 +75,23 @@ type prepared struct {
 func connect(ctx context.Context, cx config.Context, res auth.Resolver,
 	newClient clientFactory, log *slog.Logger,
 ) (ui.Deps, error) {
+	return connectWithStderr(ctx, cx, res, newClient, log, os.Stderr, term.IsTerminal(int(os.Stderr.Fd())))
+}
+
+func connectWithStderr(ctx context.Context, cx config.Context, res auth.Resolver,
+	newClient clientFactory, log *slog.Logger, stderr io.Writer, terminal bool,
+) (ui.Deps, error) {
 	tok, src, err := res.Token(cx)
 	if err != nil {
 		return ui.Deps{}, err
 	}
-	log.Info("token resolved", "context", cx.Name, "source", string(src))
+	log.Info("token resolved", "context", textsafe.Ident(cx.Name), "source", string(src))
 	refresher := func() (string, error) {
 		refreshed, rsrc, rerr := res.Token(cx)
 		if rerr != nil {
 			return "", rerr
 		}
-		log.Info("token re-resolved", "context", cx.Name, "source", string(rsrc))
+		log.Info("token re-resolved", "context", textsafe.Ident(cx.Name), "source", string(rsrc))
 		return refreshed, nil
 	}
 	client, err := newClient(cx.BaseURL(), tok, gitlab.WithTokenRefresher(refresher))
@@ -91,6 +99,10 @@ func connect(ctx context.Context, cx config.Context, res auth.Resolver,
 		return ui.Deps{}, err
 	}
 	deps := ui.Deps{Client: client, Context: cx, Project: cx.Project, TokenSource: sourceLabel(src)}
+	if terminal {
+		_, _ = fmt.Fprintf(stderr, "\x1b[2mglabby: checking the token on %s … (ctrl+c quits)\x1b[0m", cx.HostLabel())
+		defer func() { _, _ = io.WriteString(stderr, "\r\x1b[2K") }()
+	}
 	sctx, cancel := context.WithTimeout(ctx, scopesTimeout)
 	defer cancel()
 	scopes, err := client.TokenScopes(sctx)
@@ -113,6 +125,28 @@ func connect(ctx context.Context, cx config.Context, res auth.Resolver,
 		deps.CanWrite, deps.TokenScope = slices.Contains(scopes, "api"), scopeClass(scopes)
 	}
 	return deps, nil
+}
+
+func connectForStartup(ctx context.Context, cx config.Context, res auth.Resolver,
+	newClient clientFactory, log *slog.Logger, stderr io.Writer, terminal bool,
+) (ui.Deps, error) {
+	deps, err := connectWithStderr(ctx, cx, res, newClient, log, stderr, terminal)
+	if ctx.Err() != nil {
+		return ui.Deps{}, errStartupInterrupted
+	}
+	return deps, err
+}
+
+// ExitStatus maps command errors to process exit details. Interrupted startup
+// is quiet because the user requested it with ctrl+c.
+func ExitStatus(err error) (code int, quiet bool) {
+	if err == nil {
+		return 0, true
+	}
+	if errors.Is(err, errStartupInterrupted) {
+		return 130, true
+	}
+	return 1, false
 }
 
 func newConnector(res auth.Resolver, newClient clientFactory, log *slog.Logger) ui.Connector {
@@ -191,7 +225,10 @@ func prepare(cfgPath, ctxFlag, projectFlag string, res auth.Resolver,
 	if err != nil {
 		return prepared{}, err
 	}
-	deps, err := connect(context.Background(), cx, res, newClient, log)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt) // ctrl+c only: SIGTERM keeps its default exit (143)
+	deps, err := connectForStartup(ctx, cx, res, newClient, log,
+		os.Stderr, term.IsTerminal(int(os.Stderr.Fd())))
+	stop()
 	if err != nil {
 		return prepared{}, err
 	}
@@ -201,7 +238,7 @@ func prepare(cfgPath, ctxFlag, projectFlag string, res auth.Resolver,
 	deps.Notice = ""
 	deps.Project = proj
 	deps.ConfigPath = cfgPath
-	log.Info("prepared", "host", cx.Host, "project", proj, "can_write", deps.CanWrite)
+	log.Info("prepared", "host", cx.HostLabel(), "project", textsafe.Ident(proj), "can_write", deps.CanWrite)
 	return prepared{deps: deps, toast: toast, start: "pipelines"}, nil
 }
 
@@ -313,6 +350,11 @@ func runTUI(o *options, ctxFlag, projectFlag, themeFlag string, expFlags []strin
 	if err != nil {
 		return err
 	}
+	cfg, err := config.LoadLenient(path)
+	if err != nil {
+		return err
+	}
+	aiCommand, aiWarn := resolveAI(cfg.AI, exps)
 	res := o.resolver()
 	hist := &ratelimit.History{}
 	newClient := historyClientFactory(hist)
@@ -326,10 +368,11 @@ func runTUI(o *options, ctxFlag, projectFlag, themeFlag string, expFlags []strin
 	} else {
 		logErr(log, slog.LevelWarn, "recent projects unavailable", rerr)
 	}
-	p.toast = joinToast(p.toast, themeWarn, expWarn)
+	p.toast = joinToast(p.toast, themeWarn, expWarn, aiWarn)
 	sub := &lazySub{}
 	p.deps.History, p.deps.PollerSnapshot = hist, sub.snapshot
 	p.deps.Downloads, p.deps.Experiments, p.deps.DebugLog = dl, exps, debugLogPath(debug)
+	p.deps.AI = aiCommand
 	telEnv := o.env()
 	var consentOpts []ui.ShellOption
 	if tel := wireTelemetry(&p.deps, path, noTelemetry, telEnv); tel != nil {

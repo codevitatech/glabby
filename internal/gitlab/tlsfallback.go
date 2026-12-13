@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
 // maxStickyHosts bounds how many hosts remember a fallback. A hostile server

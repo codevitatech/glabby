@@ -5,6 +5,8 @@ package e2e
 import (
 	"strings"
 	"testing"
+
+	"gitlab.com/codevita-solutions/glabby/internal/safecheck"
 )
 
 // TestCheckerFlagsEveryForbiddenSequence proves the raw-output checker bites:
@@ -27,6 +29,7 @@ func TestCheckerFlagsEveryForbiddenSequence(t *testing.T) {
 		"encoded C1 CSI":         "a\u009b31mb",
 		"encoded C1 OSC":         "a\u009d52;c;QQ==\u009cb",
 		"right-to-left override": "a\u202eb",
+		"zero-width space":       "a\u200bb",
 		"isolate":                "a\u2066b",
 		"bell inside text":       "a\ab",
 		"bell not allowed":       "\x1b[0m\a\x1b[0m",
@@ -61,6 +64,18 @@ func TestCheckerFlagsEveryForbiddenSequence(t *testing.T) {
 	}
 	if got := checkRaw([]byte("a\ab"), true); len(got) == 0 {
 		t.Error("a bell inside text passes as the app's own")
+	}
+}
+
+func TestCheckerUsesHiddenInText(t *testing.T) {
+	t.Parallel()
+	for _, r := range []rune{'\u200b', '\u202e', '\u2066'} {
+		if !safecheck.HiddenInText(r) {
+			t.Fatalf("test character U+%04X is not hidden in prose", r)
+		}
+		if got := checkRaw([]byte("left"+string(r)+"right"), false); len(got) == 0 {
+			t.Errorf("U+%04X in raw text was not reported", r)
+		}
 	}
 }
 

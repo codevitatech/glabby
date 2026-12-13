@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/auth"
-	"gitlab.com/yagizkambak/glabby/internal/cli"
-	"gitlab.com/yagizkambak/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/auth"
+	"gitlab.com/codevita-solutions/glabby/internal/cli"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
 )
 
 // panicKeyring fails the test when the token was not found in the environment.

@@ -6,8 +6,8 @@ import (
 	"io"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/download"
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/download"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // Block starts a download on mgr that stays open until the test ends. It

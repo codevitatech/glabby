@@ -8,11 +8,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/celebrate"
-	"gitlab.com/yagizkambak/glabby/internal/experiments"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/celebrate"
+	"gitlab.com/codevita-solutions/glabby/internal/experiments"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 // CelebrateKind picks the celebration: its melody and its visual.
@@ -133,6 +133,7 @@ func (s *Shell) onCelebrate(m CelebrateMsg) tea.Cmd {
 func (s *Shell) keepLabs(d *Deps) {
 	d.Experiments, d.Celebrator, d.Celebrated = s.deps.Experiments, s.deps.Celebrator, s.deps.Celebrated
 	d.DebugLog, d.MelodyNext = s.deps.DebugLog, s.deps.MelodyNext
+	d.AI = s.deps.AI
 }
 
 // withSnow puts the December snow before base inside full (which is base,

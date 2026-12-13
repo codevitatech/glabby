@@ -14,17 +14,18 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/auth"
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab/gitlabtest"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/pipelines"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/projects"
+	"gitlab.com/codevita-solutions/glabby/internal/auth"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab/gitlabtest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/pipelines"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/projects"
 )
 
 func scopesClient(err error) *gitlabtest.Fake {
@@ -62,6 +63,56 @@ func TestPrepareTokenRejected(t *testing.T) {
 func TestPrepareScopesOtherErrorIsToast(t *testing.T) {
 	if err := prepareFor(t, "g/p", scopesClient(errors.New("boom")), nil); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPrepareInterruptedClearsTokenCheckLine(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := make(chan struct{})
+	res := auth.Resolver{Getenv: func(k string) string {
+		if k == "GITLAB_TOKEN" {
+			return "tok"
+		}
+		return ""
+	}}
+	var stderr bytes.Buffer
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	result := make(chan error, 1)
+	go func() {
+		_, err := connectForStartup(ctx, config.Context{Name: "work", Host: "gitlab.com"},
+			res, func(string, string, ...gitlab.Option) (gitlab.Client, error) {
+				return &gitlabtest.Fake{TokenScopesFn: func(ctx context.Context) ([]string, error) {
+					close(started)
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}}, nil
+			}, log, &stderr, true)
+		result <- err
+	}()
+
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("token scope check did not start")
+	}
+	cancel()
+	var err error
+	select {
+	case err = <-result:
+	case <-time.After(time.Second):
+		t.Fatal("token scope check did not stop after cancellation")
+	}
+
+	const want = "\x1b[2mglabby: checking the token on gitlab.com … (ctrl+c quits)\x1b[0m\r\x1b[2K"
+	if got := stderr.String(); got != want {
+		t.Fatalf("terminal text = %q, want %q", got, want)
+	}
+	if !errors.Is(err, errStartupInterrupted) {
+		t.Fatalf("error = %v, want startup interruption", err)
+	}
+	if code, quiet := ExitStatus(err); code != 130 || !quiet {
+		t.Fatalf("exit status = (%d, %t), want (130, true)", code, quiet)
 	}
 }
 
@@ -336,5 +387,40 @@ func assertTokenLogSource(t *testing.T, raw []byte, wantSource string, secrets .
 		if strings.Contains(logged, s) {
 			t.Fatal("token leaked into debug log")
 		}
+	}
+}
+
+func TestPrepareDebugLogHoldsNoRawControls(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	cfg := &config.Config{}
+	cfg.Upsert(config.Context{Name: "w\u009b31m\u202eork", Host: "gitlab.com\u0085", Project: "g/p\u202e"})
+	if err := cfg.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	res := auth.Resolver{Getenv: func(k string) string {
+		if k == "GITLAB_TOKEN" {
+			return "tok"
+		}
+		return ""
+	}}
+	var buf bytes.Buffer
+	_, err := prepare(path, "", "", res, nil,
+		func(string, string, ...gitlab.Option) (gitlab.Client, error) { return scopesClient(nil), nil },
+		slog.New(slog.NewJSONHandler(&buf, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range buf.String() {
+		if r >= 0x80 && r <= 0x9f || r == '\u202e' || r == '\u0085' {
+			t.Fatalf("raw %U in debug log: %s", r, buf.String())
+		}
+	}
+	for _, want := range []string{"\"context\":\"w\ufffd\ufffdork\"", "\"project\":\"g/p\ufffd\""} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("missing %s in %s", want, buf.String())
+		}
+	}
+	if !strings.Contains(buf.String(), `"host":"gitlab.com"`) {
+		t.Errorf("host not logged normalised: %s", buf.String())
 	}
 }

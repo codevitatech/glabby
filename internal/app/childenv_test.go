@@ -6,10 +6,26 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 )
+
+func TestChildEnvDropsGitLabCredentials(t *testing.T) {
+	t.Setenv("GITLAB_TOKEN", "test-token")
+	t.Setenv("GITLAB_HOST", "gitlab.example")
+
+	foldCase := runtime.GOOS == "windows"
+	for _, kv := range ChildEnv() {
+		name, _, _ := strings.Cut(kv, "=")
+		for _, secret := range []string{"GITLAB_TOKEN", "GITLAB_HOST"} {
+			if name == secret || foldCase && strings.EqualFold(name, secret) {
+				t.Errorf("ChildEnv contains %s", name)
+			}
+		}
+	}
+}
 
 func TestChildEnvFilter(t *testing.T) {
 	env := []string{"PATH=/bin", "GITLAB_TOKEN=x", "gitlab_token=y", "GITLAB_HOST=h", "HOME=/h", "GITLAB_TOKENS=keep", "=C:=C:\\", "GITLAB_TOKEN", "NOEQ"}

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // pageInfo is the GraphQL pageInfo selection used by paginated queries.
@@ -54,14 +54,19 @@ func enumText(s string) string {
 	}, s)
 }
 
-// shortSHA shortens a commit SHA to eight characters.
-func shortSHA(sha string) string {
-	sha = strings.Map(func(r rune) rune {
+// hexSHA cleans a commit SHA to lower-case hex digits.
+func hexSHA(sha string) string {
+	return strings.Map(func(r rune) rune {
 		if r >= '0' && r <= '9' || r >= 'a' && r <= 'f' {
 			return r
 		}
 		return -1
 	}, strings.ToLower(sha))
+}
+
+// shortSHA shortens a commit SHA to eight characters.
+func shortSHA(sha string) string {
+	sha = hexSHA(sha)
 	if len(sha) > 8 {
 		return sha[:8]
 	}

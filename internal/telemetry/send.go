@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
 )
 
 // Endpoint is the insights base URL. It is empty until one is chosen, which

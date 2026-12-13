@@ -347,3 +347,22 @@ func isNonASCIISpace(r rune) bool {
 func isHiddenInIdent(r rune) bool {
 	return isHiddenFormat(r) || unicode.Is(shaping, r) || isNonASCIISpace(r)
 }
+
+// DropSGR makes text single-line and colourless and is safe on any input: it
+// removes SGR sequences and drops every other escape sequence, C0 and C1
+// control (7-bit, 8-bit and UTF-8 forms), DEL, hidden format character and
+// invalid byte, exactly like Text. Use it where Row-sanitised text must lose
+// its colour; never use ansi.Strip for this (a test forbids it outside log
+// search and selection).
+func DropSGR(s string) string {
+	return Text(s)
+}
+
+// Hidden reports the runes Text drops or Ident replaces without being a
+// control: hidden format characters (bidi controls, zero-width characters,
+// BOM, soft hyphen, tags, U+2028/2029) and non-ASCII spaces. It excludes the
+// joiners and selectors that shape a visible glyph, so emoji stay clean. Test
+// helpers use it so their definition of "hidden" cannot drift from this one.
+func Hidden(r rune) bool {
+	return isHiddenFormat(r) || isNonASCIISpace(r)
+}

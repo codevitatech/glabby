@@ -10,8 +10,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // Source says where a token came from.
@@ -54,7 +55,7 @@ func (r Resolver) Token(ctx config.Context) (string, Source, error) {
 		}
 		if why != nil {
 			// Names and a reason only, never values (nothing may reach stderr under the TUI).
-			slog.Debug("keyring token refused", "context", ctx.Name, "reason", why.Error())
+			slog.Debug("keyring token refused", "context", textsafe.Ident(ctx.Name), "reason", textsafe.Text(why.Error()))
 		}
 		refused = why
 	}

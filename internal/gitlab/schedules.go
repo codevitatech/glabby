@@ -2,11 +2,13 @@ package gitlab
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 
 	gl "gitlab.com/gitlab-org/api/client-go"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // schedulesQuery intentionally selects only variable keys (never values) so secret values
@@ -99,8 +101,8 @@ func (c *client) PlaySchedule(ctx context.Context, project string, id int) error
 }
 
 func (c *client) SetScheduleActive(ctx context.Context, project string, id int, active bool) error {
-	_, _, err := c.rest.PipelineSchedules.EditPipelineSchedule(project, int64(id), &gl.EditPipelineScheduleOptions{
+	err := c.writeIgnoringAnswer(ctx, http.MethodPut, fmt.Sprintf("projects/%s/pipeline_schedules/%d", gl.PathEscape(project), id), &gl.EditPipelineScheduleOptions{
 		Active: gl.Ptr(active),
-	}, gl.WithContext(ctx))
+	})
 	return wrapWriteError("update schedule", err)
 }

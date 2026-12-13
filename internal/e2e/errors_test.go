@@ -102,7 +102,7 @@ func TestHostileErrorsAndToasts(t *testing.T) {
 			tag := tagOf(c.name)
 			w := newWorld(t, newFake(t, true, c.script(tag)))
 			s := w.start()
-			s.mustSee("glabby", 8*time.Second)
+			s.mustSeeUI(8 * time.Second)
 			s.drive(c.keys)
 			want := canary(tag)
 			if c.want != "" {

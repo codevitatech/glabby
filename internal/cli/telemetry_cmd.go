@@ -14,11 +14,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 const (
@@ -159,8 +159,10 @@ func writeTelemetryShow(w io.Writer, cfg config.Config, noFlag bool, env telemet
 	if env.endpoint == "" {
 		p("endpoint   <not configured; nothing is sent>\n")
 	} else {
-		p("endpoint   %s   (does not read or log IP addresses)\n", env.endpoint)
+		p("endpoint   %s\n", env.endpoint)
+		p("           %s\n", theme.Dim.Render("the payload has no IP address; the server sees the connection's address"))
 	}
+	p("privacy    %s\n", app.PrivacyURL())
 	now := env.now()
 	dir, derr := env.stateDir()
 	var pending []telemetry.Payload
@@ -349,6 +351,9 @@ func finishSetTelemetry(on bool, env telemetryEnv) (string, error) {
 		return setOffMessage, nil
 	}
 	msg := "telemetry on. Anonymous counts are sent once a day; see exactly what with: " + app.Name + " telemetry show"
+	if env.endpoint == "" {
+		msg = "telemetry on. This build has no receiver, so the anonymous counts stay on this machine and nothing is sent; see them with: " + app.Name + " telemetry show"
+	}
 	if telemetry.DoNotTrack(env.getenv) {
 		msg += "\nDO_NOT_TRACK is set, so nothing is sent while it is."
 	}

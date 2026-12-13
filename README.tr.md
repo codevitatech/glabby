@@ -8,7 +8,7 @@
 <p align="center"><b>GitLab için klavye odaklı bir terminal arayüzü.</b></p>
 
 <p align="center">
-  <a href="https://gitlab.com/yagizkambak/glabby/-/releases"><img src="https://img.shields.io/gitlab/v/release/yagizkambak%2Fglabby?sort=semver&label=release&color=FC6D26" alt="Latest release"></a>
+  <a href="https://gitlab.com/codevita-solutions/glabby/-/releases"><img src="https://img.shields.io/gitlab/v/release/codevita-solutions%2Fglabby?sort=semver&label=release&color=FC6D26" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
   <img src="https://img.shields.io/badge/go-1.27-00ADD8" alt="Go 1.27">
   <img src="https://img.shields.io/badge/platform-linux%20%7C%20macOS%20%7C%20windows-555" alt="Linux, macOS and Windows">
@@ -52,12 +52,24 @@ glabby, gün boyu açık tuttuğunuz GitLab sayfalarını tek bir terminalde top
 
 ## Kurulum
 
-[Release sayfasından](https://gitlab.com/yagizkambak/glabby/-/releases) sisteminize uygun arşivi indirin (linux, darwin, windows; amd64, arm64), `checksums.txt` ile karşılaştırın ve `glabby` ikilisini `PATH` içinde bir yere koyun. İkililer imzalı değildir; macOS'ta `xattr -d com.apple.quarantine glabby` gerekebilir.
+Sisteminize uygun arşivi indirin (linux, darwin, windows; amd64, arm64), `checksums.txt` ile karşılaştırın ve `glabby` ikilisini `PATH` içinde bir yere koyun. v1.1.0 ve sonrasında aşağıdaki bağlantılar indirmeyi sayar (adres ya da başka bir veri saklanmaz, bkz. [PRIVACY.md](PRIVACY.md)) ve dosyaya GitLab'a yönlendirir:
+
+```bash
+VERSION=1.1.0   # istediğiniz sürüm, başında v olmadan
+BASE=https://glabby-insights.codevita.solutions/dl/$VERSION
+curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
+curl -LO "$BASE/checksums.txt"
+sha256sum --ignore-missing -c checksums.txt
+tar xzf "glabby_${VERSION}_linux_amd64.tar.gz" glabby
+sudo install glabby /usr/local/bin/
+```
+
+Bir sürümün dosyaları: `glabby_<sürüm>_linux_{amd64,arm64}.tar.gz`, `glabby_<sürüm>_darwin_{amd64,arm64}.tar.gz`, `glabby_<sürüm>_windows_{amd64,arm64}.zip` ve `checksums.txt`. Aynı dosyalar [release sayfasında](https://gitlab.com/codevita-solutions/glabby/-/releases) da var (oradaki doğrudan bağlantılar sayılmaz). İkililer imzalı değildir; macOS'ta `xattr -d com.apple.quarantine glabby` gerekebilir.
 
 Go ile kurmak için (Go 1.27 gerekir):
 
 ```bash
-go install gitlab.com/yagizkambak/glabby/cmd/glabby@latest
+go install gitlab.com/codevita-solutions/glabby/cmd/glabby@latest
 ```
 
 Kaynaktan derlemek için:
@@ -357,7 +369,7 @@ Etiket ekranı (en yeni önce; aynı digest'e sahip etiketler `=` ile işaretlen
 
 Güvensiz bir etiket adı için komut kopyalanmaz. Kopyalanan adres, sunucunun verdiği konumun proje yolunun içinde olmasını gerektirir; sunucu adı (host) doğrulanamadığından `registry_host` ayarı kopyalanan adresin sunucusunu sabitler. Kopyalama bir yazma işlemi değildir; salt okunur token da kullanabilir.
 
-pip ve curl komutları POSIX kabuk (sh, bash, zsh; Windows'ta Git Bash veya WSL) içindir; PowerShell'de pip `$env:PIP_INDEX_URL` değişkenini okuyabilir. Komutlar token'ın kendisini asla içermez. pip komutu dizinden yalnızca wheel kurar (`--only-binary=:all:`): yalnızca sdist olarak yayımlanan paketler (ya da böyle bir bağımlılığı olanlar) bu komutla kurulamaz.
+pip ve curl komutları POSIX kabuk (sh, bash, zsh; Windows'ta Git Bash veya WSL) içindir; pip komutu token'ı geçici (0600) bir netrc dosyasından okur ve komut bitince ya da INT/HUP/TERM sinyalinde siler (pip kimlik bilgisini ana makinenin her portuna gönderir; bir paketin yazarı doğrudan URL bağımlılığı ekleyebiliyorsa zaten `GITLAB_TOKEN` ortam değişkenine erişen kod çalıştırır); token hiçbir işlemin argv'sinde (pip'in başlattığı alt işlemler dahil) görünmez. Komutlar token'ın kendisini asla içermez. pip komutu dizinden yalnızca wheel kurar (`--only-binary=:all:`): yalnızca sdist olarak yayımlanan paketler (ya da böyle bir bağımlılığı olanlar) bu komutla kurulamaz.
 
 Rate limit (`:ratelimit` / `:rl`; hiç API isteği yapmaz): API bütçesi, poll yavaşlatma seviyesi (×2 %50 altında, ×4 %20 altında, ×8 %5 altında), son 60 dakikanın istek grafiği, 429/5xx olayları ve aktif abonelikler. `enter` aboneliğin sahibi olan ekrana döner.
 
@@ -384,6 +396,8 @@ Telemetri varsayılan olarak **kapalıdır**. İlk açılışta bir kez sorulur 
 Gönderilen: rastgele bir kurulum kimliği (makineden ya da kullanıcıdan türetilmez), sürüm, işletim sistemi ve mimari, günlük ekran ve eylem sayıları, aktif tema.
 
 Gönderilen veri IP adresi, token, host, grup, proje, branch, MR ya da job adı, log metni, kullanıcı adı ve e-posta içermez. `glabby telemetry show` bir endpoint göstermiyorsa bu sürüm hiçbir yere veri göndermez.
+
+Ne gönderildiği, neyin asla gönderilmediği ve alıcının veriyle ne yaptığı (İngilizce): [PRIVACY.md](PRIVACY.md).
 
 Örnek (günde bir kez gönderilen gövde):
 
@@ -436,7 +450,7 @@ make run ARGS="--project group/project"
 
 ## Katkı
 
-Hata bildirimi ve öneriler için [issue](https://gitlab.com/yagizkambak/glabby/-/issues) açabilirsiniz; `:about` ekranında `y` ile kopyalanan tanılama bilgisini ekleyin. Güvenlik açıkları için [SECURITY.md](SECURITY.md) dosyasına bakın.
+Hata bildirimi ve öneriler için [issue](https://gitlab.com/codevita-solutions/glabby/-/issues) açabilirsiniz; `:about` ekranında `y` ile kopyalanan tanılama bilgisini ekleyin. Güvenlik açıkları için [SECURITY.md](SECURITY.md) dosyasına bakın.
 
 ## Lisans
 
@@ -449,3 +463,21 @@ Apache License 2.0. Ayrıntılar [LICENSE](LICENSE) ve [NOTICE](NOTICE) dosyalar
 Deneysel özellikler `config.yaml` içindeki `experimental: [isim, ...]` anahtarıyla ya da yinelenebilir `--experimental İSİM` bayrağıyla açılır. Varsayılan olarak hiçbiri açık değildir. Bilinmeyen bir bayrak değeri başlangıçta hata verir; config içindeki bilinmeyen isim uyarı olarak gösterilir ve yok sayılır.
 
 `celebrate`: production'a başarılı bir deploy olduğunda (`:environments` ekranında ortam adının üzerinden geçen bir parıltı ve `✓ production deployed <ref>` bildirimi) ve 15-31 Aralık arasında günün ilk başarılı pipeline'ında (üst çubukta kar taneleri) kısa bir kutlama gösterir. Her kutlama 10 dakikada en fazla bir kez oynar. Ses için ek olarak `celebrate_sound: true` gerekir; `--no-bell` sesi her zaman kapatır, SSH oturumunda ses hiç çalmaz. Ses sistemdeki çalıcıyla (`powershell`, `afplay`, `aplay` ya da `paplay`) çalınır; melodiler kodda nota olarak tutulur, hiçbir ses dosyası gönderilmez.
+
+`failure-prompt`: başarısız job'ların log, `:jobs` ve pipeline grafiği ekranlarına `P prompt` kısayolunu ekler. Önizleme, job logundan gizli değerleri maskelenmiş bir prompt oluşturur; prompt yalnızca `y` tuşuna basıldığında panoya kopyalanır.
+
+`ai-handoff` (`experimental: [failure-prompt, ai-handoff]`) aynı önizlemeye `a ask <araç>` ekler. Prompt'u makinenizde zaten kullandığınız bir yapay zekâ aracına verir; glabby hiçbir yapay zekâ servisini çağırmaz, anahtar tutmaz, model seçmez. `ai.command`, `config.yaml` içinde üst düzey bir anahtardır: kabuk kullanılmayan bir argüman listesi; öğelerden tam biri `{prompt}` olmalıdır. Aracı, işlem yapmadan önce soran ya da yalnızca plan çıkaran bir kipte başlatın:
+
+```yaml
+ai:
+  command: ["claude", "--permission-mode", "plan", "{prompt}"]
+  # ["gemini", "-i", "{prompt}"]
+  # ["agy", "--mode", "plan", "-i", "{prompt}"]
+  # ["kiro-cli", "chat", "{prompt}"]
+  # ["ollama", "run", "qwen3", "{prompt}"]
+  # workdir: start    # glabby'nin başlatıldığı dizinde çalıştır
+```
+
+`a` glabby'yi askıya alır, aracı GitLab ortam değişkenleri çıkarılmış olarak çalıştırır, sonra `[ai tool exited: <durum>] press enter to return to glabby` satırını gösterir. Prompt 100 KiB ile (Windows'ta 24 KiB) sınırlıdır; yine de büyükse `a` reddedilir, `y` kopyalar. Araç uzaktaki bir modele bağlanıyorsa prompt metni makinenizden çıkar; önizleme yardımı (`?`) bunu söyler, argüman da her komut satırı argümanı gibi süreç listenizde görünür.
+
+CI logu başkasının yazdığı bir metindir; modele yönelik talimat içerebilir. glabby onu sabit bir uyarı satırının altında `## Untrusted CI data` bloğuna koyar, gizli karakterleri siler, aracın sormadan işlem yapmasına izin veren bayrakları (`--dangerously-skip-permissions`, `--yolo` ve benzerleri) reddeder ve aracı yeni, boş bir geçici klasörde başlatır; siz istemedikçe dosyalarınızı göremez ya da değiştiremez. `ai.workdir: start` onu glabby'nin başlatıldığı dizinde çalıştırır; bunu yalnızca işlem yapmadan önce soran bir araçla yapın.

@@ -41,6 +41,7 @@ type Pipeline struct {
 	ID, IID   int
 	Status    Status
 	Ref, SHA  string // SHA is the short 8-char form
+	FullSHA   string
 	Source    string
 	Title     string // commit title
 	Author    string // username
@@ -63,6 +64,9 @@ type Page[T any] struct {
 	Items []T
 	Next  string
 	Total int
+	// Restarted marks a first page returned for a request that asked for a
+	// later one (its cursor no longer fit); a pager replaces its rows with it.
+	Restarted bool
 }
 
 // Group is a GitLab group or subgroup.
@@ -177,6 +181,7 @@ type JobState struct {
 	ID          int
 	Name, Stage string
 	Status      Status
+	Ref, SHA    string
 	Duration    time.Duration
 	Runner      string
 	PipelineIID int
@@ -228,7 +233,7 @@ type Deployment struct {
 type ProjectJob struct {
 	Job
 	PipelineIID   int
-	Ref           string
+	Ref, SHA      string
 	FailureReason string
 	CreatedAt     time.Time
 }

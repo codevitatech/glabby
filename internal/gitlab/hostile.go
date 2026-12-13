@@ -11,8 +11,8 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go"
 
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // Bounds on server-controlled text. A hostile server (or anything on the path)

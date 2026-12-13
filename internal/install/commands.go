@@ -72,12 +72,23 @@ func (b *builder) pypi() []Form {
 		b.fail()
 	}
 	base := b.base()
-	// The token is in pip's environment, not in argv (ps). To build an sdist pip
-	// starts a child with the index URL in its argv; --only-binary=:all: stops
-	// that for every package of the index. A direct-URL dependency of a wheel is
-	// still built, and then the token is in that child's argv (pip 23.0.1, 26.3).
-	return []Form{form("pip", `PIP_INDEX_URL="https://__token__:$GITLAB_TOKEN@%s/pypi/simple" pip install --only-binary=:all: %s==%s`,
-		strings.TrimPrefix(base, "https://"), name, v)}
+	// The token is not in the argv of pip or of any child. A URL with the token
+	// is passed to the child pip that builds an sdist (a direct-URL dependency of
+	// a wheel; pip 23.0.1, 26.3). So the index URL has no credentials and pip reads
+	// them from a netrc (pip's requests honours NETRC, children inherit it). printf
+	// is a shell builtin, so the token is not in an argv either. The subshell keeps
+	// the trap and the variable out of the user's shell.
+	h := strings.TrimPrefix(base, "https://")
+	return []Form{form("pip", `(f=$(mktemp) && trap 'rm -f "$f"' EXIT && trap 'exit 130' INT HUP TERM && printf 'machine %%s login __token__ password %%s\n' %s "$GITLAB_TOKEN" >| "$f" && NETRC="$f" PIP_INDEX_URL="https://%s/pypi/simple" pip install --only-binary=:all: %s==%s)`,
+		netrcHost(h), h, name, v)}
+}
+
+// netrcHost is the host of a validated host[:port], without the port: netrc
+// matches the host name only.
+func netrcHost(hostport string) string {
+	h, _, _ := strings.Cut(hostport, "/")
+	h, _, _ = strings.Cut(h, ":")
+	return h
 }
 
 // composer names are exactly vendor/name.

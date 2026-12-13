@@ -12,8 +12,8 @@
 │ token       keyring   api  read and write                                    │
 └──────────────────────────────────────────────────────────────────────────────┘
 ┌─ links ──────────────────────────────────────────────────────────────────────┐
-│ ▌ source     https://gitlab.com/yagizkambak/glabby                           │
-│   issues     https://gitlab.com/yagizkambak/glabby/-/issues                  │
-│   changelog  https://gitlab.com/yagizkambak/glabby/-/releases                │
+│ ▌ source     https://gitlab.com/codevita-solutions/glabby                    │
+│   issues     https://gitlab.com/codevita-solutions/glabby/-/issues           │
+│   changelog  https://gitlab.com/codevita-solutions/glabby/-/releases         │
 │                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘

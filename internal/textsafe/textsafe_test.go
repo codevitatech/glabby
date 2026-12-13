@@ -248,3 +248,35 @@ func TestValueJoinersAndSpaces(t *testing.T) {
 		}
 	}
 }
+
+func TestDropSGRIsSafeOnAnyInput(t *testing.T) {
+	for name, tc := range map[string]struct{ in, want string }{
+		"sgr":       {"\x1b[1;31mred\x1b[0m ok", "red ok"},
+		"erase":     {"a\x1b[2Jb", "ab"},
+		"osc":       {"a\x1b]52;c;ZXZpbA==\x07b", "ab"},
+		"c1 csi":    {"a\u009b2Jb", "ab"},
+		"raw c1":    {"a\xc2\x9b2Jb", "ab"},
+		"bel cr":    {"a\x07b\rc", "ab c"},
+		"del nul":   {"a\x7fb\x00c", "abc"},
+		"truncated": {"\xe2\x1b[2J", ""},
+		"invalid":   {"a\xffb", "ab"},
+		"bidi":      {"a\u202eb", "ab"},
+	} {
+		if got := DropSGR(tc.in); got != tc.want {
+			t.Errorf("%s: DropSGR(%q) = %q, want %q", name, tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestHiddenMatchesWhatTextDrops(t *testing.T) {
+	for _, r := range []rune{0x200b, 0x2028, 0x202e, 0x00ad, 0xfeff, 0x00a0, 0x3000} {
+		if !Hidden(r) {
+			t.Errorf("%U must be hidden", r)
+		}
+	}
+	for _, r := range []rune{'a', ' ', 'é', '日', 0x200d, 0xfe0f} {
+		if Hidden(r) {
+			t.Errorf("%U must not be hidden", r)
+		}
+	}
+}

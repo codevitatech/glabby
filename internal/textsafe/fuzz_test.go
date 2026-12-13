@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gitlab.com/yagizkambak/glabby/internal/safecheck"
+	"gitlab.com/codevita-solutions/glabby/internal/safecheck"
 )
 
 const fuzzMaxTime = 2 * time.Second

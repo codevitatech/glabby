@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"fmt"
+	"hash/crc32"
 	"os"
 	"path/filepath"
 	"strings"
@@ -190,8 +191,10 @@ func checkFinishedDay(t *testing.T, count int, tel string, env, args []string, w
 	w := newWorld(t, newFake(t, true, nil))
 	w.tel, w.extraEnv = tel, env
 	w.writeConfig(w.config(testProject, ""))
-	mark := fmt.Sprintf(`"pipelines":%d`, count) // tells the cases apart at the shared endpoint
-	day := time.Now().UTC().AddDate(0, 0, -2).Format("2006-01-02")
+	nonce := crc32.ChecksumIEEE([]byte(w.home))
+	count += int(nonce % 90_000)
+	mark := fmt.Sprintf(`"pipelines":%d`, count) // unique across -count runs
+	day := time.Now().UTC().AddDate(0, 0, -2-int(nonce/90_000%360)).Format("2006-01-02")
 	seed := fmt.Sprintf(`{"gen":7,"days":{%q:{"version":"1.0.0","screens":{%s}}}}`, day, mark)
 	if err := os.WriteFile(filepath.Join(w.stateDir, "telemetry.json"), []byte(seed), 0o600); err != nil {
 		t.Fatal(err)

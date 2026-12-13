@@ -9,19 +9,19 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/download"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/download"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 func lines(s string) []string { return strings.Split(s, "\n") }
@@ -292,7 +292,7 @@ func TestAboutCopyFullLink(t *testing.T) {
 	}
 	h := newHarness(t).open()
 	h.Press("j")
-	if scr := h.Screen(80, 25); !strings.Contains(scr, "▌ issues     https://gitlab.com/yagizkambak/glabby/-/issues") || strings.Contains(scr, "▌ source") {
+	if scr := h.Screen(80, 25); !strings.Contains(scr, "▌ issues     https://gitlab.com/codevita-solutions/glabby/-/issues") || strings.Contains(scr, "▌ source") {
 		t.Fatalf("selection or shortening:\n%s", scr)
 	}
 }

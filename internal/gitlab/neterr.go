@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"syscall"
 
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
 // requestError is a failed request or a failed body read, shown with a fixed

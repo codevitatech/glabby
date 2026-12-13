@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/auth"
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/auth"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
 )
 
 // A host that redirects every API call elsewhere is a start failure with a

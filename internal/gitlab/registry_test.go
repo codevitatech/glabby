@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // registryServer answers GraphQL requests: introspection with introspect
@@ -164,7 +164,7 @@ const (
 func TestListImageTagsOrderAndFixture(t *testing.T) {
 	var reqs []gqlRequest
 	c := registryServer(t, "", &reqs, fixtureBody(t, "registry_tags.json"))
-	page, err := c.ListImageTags(context.Background(), repoGID, ListTagsOptions{Name: "ab", After: "cur"})
+	page, err := c.ListImageTags(context.Background(), repoGID, ListTagsOptions{Name: "ab", After: tagCursor(sortPublished, "cur")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,7 @@ func TestListImageTagsBadDigest(t *testing.T) {
 			t.Errorf("%s kept digest %q", n, got[n])
 		}
 	}
-	if page.Next != "nx" {
+	if page.Next != tagCursor(sortPublished, "nx") {
 		t.Fatalf("next %q", page.Next)
 	}
 }
@@ -288,9 +288,9 @@ func TestListImageTagsOlderServer(t *testing.T) {
 		}
 		// The rejection is remembered: one request now, and page 2 sorts by name.
 		reqs = nil
-		page2, err := c.ListImageTags(context.Background(), repoGID, ListTagsOptions{After: "name-cursor"})
+		page2, err := c.ListImageTags(context.Background(), repoGID, ListTagsOptions{After: page.Next})
 		if err != nil || len(page2.Items) != 1 || len(reqs) != 1 ||
-			reqs[0].Variables["sort"] != "NAME_ASC" || reqs[0].Variables["after"] != "name-cursor" {
+			reqs[0].Variables["sort"] != "NAME_ASC" || reqs[0].Variables["after"] != "nx" {
 			t.Fatalf("page2 %+v err %v reqs %+v", page2, err, reqs)
 		}
 	})
@@ -308,7 +308,7 @@ func TestListImageTagsOtherErrorsDoNotFallBack(t *testing.T) {
 	for _, tc := range []struct{ name, msg, after string }{
 		{"permission", "The resource that you are attempting to access does not exist or you don't have permission to perform this action", ""},
 		{"generic", "Internal server error", ""},
-		{"sort error with a cursor", "Variable $sort of type ContainerRepositoryTagSort was provided invalid value", "pub-cursor"},
+		{"sort error with a cursor", "Variable $sort of type ContainerRepositoryTagSort was provided invalid value", tagCursor(sortPublished, "pub-cursor")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var reqs []gqlRequest

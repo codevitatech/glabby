@@ -14,10 +14,10 @@ func TestKnownSorted(t *testing.T) {
 
 func TestParse(t *testing.T) {
 	on, unk := Parse([]string{" celebrate ", "celebrate", "Celebrate", "failure-prompt", "nope", "nope", ""})
-	if len(on) != 1 || !on[Celebrate] {
+	if len(on) != 2 || !on[Celebrate] || !on[FailurePrompt] {
 		t.Fatalf("on = %v", on)
 	}
-	if !slices.Equal(unk, []string{"Celebrate", "failure-prompt", "nope"}) {
+	if !slices.Equal(unk, []string{"Celebrate", "nope"}) {
 		t.Fatalf("unknown = %v", unk)
 	}
 }

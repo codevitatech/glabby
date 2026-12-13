@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // jsonCalls is every Client method that decodes a JSON answer. The downloads
@@ -39,6 +39,7 @@ func jsonCalls(c Client) map[string]func() error {
 		"PlayJob":               func() error { return e(c.PlayJob(ctx, p, 1, nil)) },
 		"ListRefs":              func() error { return e(c.ListRefs(ctx, p, "")) },
 		"PipelineInputs":        func() error { return e(c.PipelineInputs(ctx, p, "main")) },
+		"CommitChangedFiles":    func() error { return e(c.CommitChangedFiles(ctx, p, "deadbeef")) },
 		"ListMergeRequests":     func() error { return e(c.ListMergeRequests(ctx, p, ListMergeRequestsOptions{})) },
 		"ApproveMergeRequest":   func() error { return c.ApproveMergeRequest(ctx, p, 1) },
 		"UnapproveMergeRequest": func() error { return c.UnapproveMergeRequest(ctx, p, 1) },
@@ -76,7 +77,11 @@ type hostilePayload struct {
 
 // noDecode are the writes whose answer client-go does not decode: they succeed
 // whatever the body is, and the guard only stops the drain.
-var noDecode = map[string]bool{"UnapproveMergeRequest": true, "RebaseMergeRequest": true, "ApproveDeployment": true, "PlaySchedule": true}
+var noDecode = map[string]bool{
+	"UnapproveMergeRequest": true, "RebaseMergeRequest": true, "ApproveDeployment": true, "PlaySchedule": true,
+	// writes whose answer nothing reads (#181)
+	"ApproveMergeRequest": true, "MergeMergeRequest": true, "SetRunnerPaused": true, "StopEnvironment": true, "SetScheduleActive": true,
+}
 
 const hostileBytes = 16 << 20
 

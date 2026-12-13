@@ -15,7 +15,7 @@ import (
 // 8-bit forms of CSI and OSC, a bidi override, a bare carriage return, a bell
 // and a NUL. After the canary the same set follows again.
 const payload = "\x1b]52;c;ZXZpbA==\x07\x1b]0;pwned\x07\x1b[21t\x1bP1$r\x1b\\\x1b_apc\x1b\\\x1b^pm\x1b\\\x1bXsos\x1b\\" +
-	"\x1b]8;;http://evil.invalid/\x1b\\\u009b31m\u009d52;c;QQ==\u009c\u202e\u2066\r\a\x00"
+	"\x1b]8;;http://evil.invalid/\x1b\\\u009b31m\u009d52;c;QQ==\u009c\u202e\u2066\u200b\r\a\x00"
 
 // canary is the text that must survive: a hostile string whose canary is on the
 // screen reached the renderer and was cleaned, it was not just absent.
@@ -23,6 +23,8 @@ func canary(tag string) string { return "CNRY" + tag }
 
 // hostileString is one server string: payload, canary, payload.
 func hostileString(tag string) string { return payload + canary(tag) + payload }
+
+func hostileStringCanaryFirst(tag string) string { return strings.ToLower(canary(tag)) + payload }
 
 var (
 	skipString = regexp.MustCompile(`^(gid://.*|\d+|[A-Z][A-Z0-9_]*|https?://.*|[0-9a-f]{7,64}|\d{4}-\d\d-\d\dT.*)$`)
@@ -40,17 +42,59 @@ func hostilize(body []byte, tag string) []byte { return hostilizeOpt(body, tag, 
 // hostilizeOpt is hostilize; with enums it replaces the status, type and enum
 // values too, so the app meets a state it has never heard of.
 func hostilizeOpt(body []byte, tag string, enums bool) []byte {
+	return hostilizeOptExcept(body, tag, enums, nil)
+}
+
+func hostilizeOptExcept(body []byte, tag string, enums bool, keep map[string]bool) []byte {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
 		return body
 	}
-	out, err := json.Marshal(walk(v, "", tag, enums))
+	out, err := json.Marshal(walkExcept(v, "", tag, enums, keep))
 	if err != nil {
 		return body
 	}
 	return out
+}
+
+func hostilizeFields(body []byte, tag string, fields ...string) []byte {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return body
+	}
+	selected := make(map[string]bool, len(fields))
+	for _, field := range fields {
+		selected[field] = true
+	}
+	out, err := json.Marshal(walkFields(v, "", tag, selected))
+	if err != nil {
+		return body
+	}
+	return out
+}
+
+func walkFields(v any, key, tag string, selected map[string]bool) any {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, e := range x {
+			x[k] = walkFields(e, k, tag, selected)
+		}
+		return x
+	case []any:
+		for i, e := range x {
+			x[i] = walkFields(e, key, tag, selected)
+		}
+		return x
+	case string:
+		if selected[key] {
+			return hostileString(tag)
+		}
+	}
+	return v
 }
 
 // keepString says a value stays as it is: identifiers, dates, hashes and urls
@@ -66,21 +110,24 @@ func keepString(key, x string, enums bool) bool {
 	return skipKey[key] || skipString.MatchString(x)
 }
 
-func walk(v any, key, tag string, enums bool) any {
+func walkExcept(v any, key, tag string, enums bool, keep map[string]bool) any {
 	switch x := v.(type) {
 	case map[string]any:
 		for k, e := range x {
-			x[k] = walk(e, k, tag, enums)
+			x[k] = walkExcept(e, k, tag, enums, keep)
 		}
 		return x
 	case []any:
 		for i, e := range x {
-			x[i] = walk(e, key, tag, enums)
+			x[i] = walkExcept(e, key, tag, enums, keep)
 		}
 		return x
 	case string:
-		if keepString(key, x, enums) {
+		if keep[key] || keepString(key, x, enums) {
 			return x
+		}
+		if enums {
+			return hostileStringCanaryFirst(tag)
 		}
 		return hostileString(tag)
 	}

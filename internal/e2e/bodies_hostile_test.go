@@ -85,7 +85,7 @@ func checkHostileAnswer(t *testing.T, route string, serve func(http.ResponseWrit
 	w := newWorld(t, gl)
 	s := w.start()
 	// the UI of a slow or hostile start-up check comes after the check
-	s.mustSee("glabby", startupWithin)
+	s.mustSeeUI(startupWithin)
 	waitCount(t, gl, route)
 	// the answer is read and the retries it asks for have started; a storm
 	// would show in the count below
@@ -93,11 +93,8 @@ func checkHostileAnswer(t *testing.T, route string, serve func(http.ResponseWrit
 	if !s.answersKeys(2 * time.Second) {
 		t.Fatalf("no answer to a key within 2s; screen:\n%s", tail(s.text(), 800))
 	}
-	peak := s.peakRSSKiB()
+	peak := s.checkPeakRSS(t)
 	t.Logf("peak RSS %d KiB", peak)
-	if peak > peakRSSLimitKiB {
-		t.Fatalf("peak RSS %d KiB is over %d KiB", peak, peakRSSLimitKiB)
-	}
 	if gl.count(route) == 0 {
 		t.Fatalf("the app never asked for %s; asked for %v", route, routesOf(gl))
 	}
@@ -133,7 +130,7 @@ func TestHostileRESTLists(t *testing.T) {
 			gl := newFake(t, true, answerOn(route, body(200, "application/json", items)))
 			w := newWorld(t, gl)
 			s := w.start()
-			s.mustSee("glabby", 8*time.Second)
+			s.mustSeeUI(8 * time.Second)
 			s.drive(c.keys)
 			waitCount(t, gl, route)
 			time.Sleep(600 * time.Millisecond) // the hostile body is being read
@@ -141,9 +138,7 @@ func TestHostileRESTLists(t *testing.T) {
 			if !s.answersKeys(2 * time.Second) {
 				t.Fatalf("no answer to a key within 2s; screen:\n%s", tail(s.text(), 600))
 			}
-			if peak := s.peakRSSKiB(); peak > peakRSSLimitKiB {
-				t.Fatalf("peak RSS %d KiB is over %d KiB", peak, peakRSSLimitKiB)
-			}
+			s.checkPeakRSS(t)
 			cleanScreen(t, s, false)
 			s.quit()
 		})

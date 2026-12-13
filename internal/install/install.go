@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strconv"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // Form is one way to install a package: a chip label, the text to copy and an

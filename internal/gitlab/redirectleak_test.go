@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
 )
 
 // leakMarkers are the parts of the redirect target no error may show.
@@ -124,7 +124,7 @@ func leakCalls() map[string]leakCall {
 		},
 		"write": func(ctx context.Context, c gitlab.Client) error { _, err := c.RetryJob(ctx, "g/p", 1); return err },
 		"draft": func(ctx context.Context, c gitlab.Client) error { return c.SetMergeRequestDraft(ctx, "g/p", 1, true) },
-		"draft write": func(ctx context.Context, c gitlab.Client) error {
+		"merge write": func(ctx context.Context, c gitlab.Client) error {
 			return c.MergeMergeRequest(ctx, "g/p", 1, gitlab.MergeOptions{})
 		},
 	}
@@ -187,6 +187,9 @@ func runLeakCase(t *testing.T, mode, name string, direct bool, call leakCall) {
 	err = call(leakContext(t, mode), c)
 	if err == nil && mode == "bad trailer" && !strings.Contains("graphql trace artifact", name) {
 		return // the JSON decoder stops before the trailer
+	}
+	if err == nil && mode == "bad chunk" && name == "merge write" {
+		return // the answer of a merge is never read, so a bad body after a 2xx is not an error
 	}
 	assertNoLeak(t, err)
 	if mode == "500" && name == "rest" && gitlab.StatusCode(err) != 500 {

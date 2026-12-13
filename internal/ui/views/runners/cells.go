@@ -8,11 +8,11 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 // runnerState classifies a runner for the STATUS column and the summary.
@@ -72,9 +72,15 @@ func (v *View) Summary(width int) string {
 		}
 		return st.Render(s)
 	}
-	instance := "+ instance runners"
-	if v.instanceKnown {
-		instance = fmt.Sprintf("+ %d instance runners", v.instanceN)
+	instance := "+ instance"
+	if v.instanceShown {
+		projectCount := len(v.projectVisible())
+		instanceCount := len(v.instanceVisible())
+		label := "runners"
+		if projectCount == 1 {
+			label = "runner"
+		}
+		instance = fmt.Sprintf("%d %s + %d instance", projectCount, label, instanceCount)
 	}
 	out := fmt.Sprintf("%s   %s  %s  %s   %s",
 		theme.Dim.Render(fmt.Sprintf("%d project/group", len(v.items))),
@@ -173,27 +179,43 @@ func (v *View) row(r model.Runner, selected bool, l table.Layout, newest []int) 
 	if selected {
 		tagStyle = lipgloss.NewStyle().Foreground(theme.ColorAccent2).Background(theme.ColorSelected)
 	}
-	chips := make([]string, len(r.Tags))
-	for i, t := range r.Tags {
-		chips[i] = tagStyle.Render(" " + t + " ")
-	}
-	tags := strings.Join(chips, plain.Render(" "))
-	if tags == "" {
-		tags = bg(theme.Dim).Render("-")
+	var tags string
+	if r.Type == "instance_type" {
+		tags = bg(theme.Dim).Render("–")
+	} else {
+		chips := make([]string, len(r.Tags))
+		for i, t := range r.Tags {
+			chips[i] = tagStyle.Render(" " + t + " ")
+		}
+		tags = strings.Join(chips, plain.Render(" "))
+		if tags == "" {
+			tags = bg(theme.Dim).Render("-")
+		}
 	}
 
 	versionStyle := plain
-	if olderThan(r.Version, newest) {
+	if r.Type == "instance_type" {
+		versionStyle = bg(theme.Dim)
+	} else if olderThan(r.Version, newest) {
 		versionStyle = bg(theme.Warn)
 	}
 	version := r.Version
+	if r.Type == "instance_type" {
+		version = "–"
+	}
 	if version == "" {
 		version, versionStyle = "-", bg(theme.Dim)
 	}
 
 	jobs := bg(theme.Dim).Render("-")
-	if e, ok := v.cache[r.ID]; ok && !e.loading && e.err == nil && len(e.jobs) > 0 {
+	if r.Type == "instance_type" {
+		jobs = bg(theme.Dim).Render("–")
+	} else if e, ok := v.cache[r.ID]; ok && !e.loading && e.err == nil && len(e.jobs) > 0 {
 		jobs = jobIcons(e.jobs, l.Widths[colJobs], v.frame, bg)
+	}
+	contacted := textfmt.AgoSeconds(v.now(), r.ContactedAt, "never")
+	if r.Type == "instance_type" {
+		contacted = "–"
 	}
 
 	cells := []string{
@@ -204,7 +226,7 @@ func (v *View) row(r model.Runner, selected bool, l table.Layout, newest []int) 
 		colTags:      tags,
 		colVersion:   versionStyle.Render(version),
 		colJobs:      jobs,
-		colContacted: bg(theme.Dim).Render(textfmt.AgoSeconds(v.now(), r.ContactedAt, "never")),
+		colContacted: bg(theme.Dim).Render(contacted),
 	}
 	return bg(theme.Accent).Render(marker) + l.RowStyled(cells, colGap, plain)
 }

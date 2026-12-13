@@ -20,7 +20,7 @@ const shellToken = "fake-token-for-shell-test"
 func shells(t *testing.T) []string {
 	t.Helper()
 	var out []string
-	for _, sh := range []string{"sh", "zsh"} {
+	for _, sh := range []string{"sh", "dash", "bash", "zsh"} {
 		if p, err := exec.LookPath(sh); err == nil {
 			out = append(out, p)
 		}
@@ -63,21 +63,61 @@ func TestInstallPipFormKeepsTokenOutOfArgv(t *testing.T) {
 	}
 	for _, sh := range shells(t) {
 		bin := t.TempDir()
-		argv, env := filepath.Join(bin, "argv"), filepath.Join(bin, "env")
-		writeScript(t, filepath.Join(bin, "pip"), "printf '%s\\n' \"$@\" > '"+argv+"'\nprintf '%s' \"$PIP_INDEX_URL\" > '"+env+"'\n")
-		if out, err := runForm(t, sh, forms[0].Text, bin, bin); err != nil {
+		argv, env, netrc := filepath.Join(bin, "argv"), filepath.Join(bin, "env"), filepath.Join(bin, "netrc")
+		// The stub pip records what it can see: argv, the environment of its
+		// children (the same environment) and the netrc it is pointed to.
+		writeScript(t, filepath.Join(bin, "pip"),
+			"printf '%s\\n' \"$@\" > '"+argv+"'\nenv > '"+env+"'\nls -ln \"$NETRC\" > '"+netrc+".ls'\ncat \"$NETRC\" > '"+netrc+"'\nprintf '%s' \"$NETRC\" > '"+netrc+".path'\n")
+		// An external printf would put the token in an argv: it must stay a builtin.
+		marker := filepath.Join(bin, "printf-ran")
+		writeScript(t, filepath.Join(bin, "printf"), ": > '"+marker+"'\n")
+		out, err := runForm(t, sh, forms[0].Text, bin, bin)
+		checkStubs(t, sh, marker, netrc+".ls")
+		if err != nil {
 			t.Fatalf("%s: %v\n%s", sh, err, out)
 		}
 		gotArgv, _ := os.ReadFile(argv)
 		if strings.Contains(string(gotArgv), shellToken) || strings.TrimSpace(string(gotArgv)) != "install\n--only-binary=:all:\nacme-tool==1.2.3" {
 			t.Errorf("%s: pip argv = %q", sh, gotArgv)
 		}
-		gotEnv, _ := os.ReadFile(env)
-		u, err := url.Parse(string(gotEnv))
-		if err != nil || u.User.Username() != "__token__" || !strings.Contains(u.User.String(), shellToken) ||
-			u.Host != "gitlab.corp:8443" || u.Path != "/api/v4/projects/42/packages/pypi/simple" {
-			t.Errorf("%s: PIP_INDEX_URL = %q (%v)", sh, gotEnv, err)
+		checkPipEnv(t, sh, env)
+		if got, _ := os.ReadFile(netrc); string(got) != "machine gitlab.corp login __token__ password "+shellToken+"\n" {
+			t.Errorf("%s: netrc = %q", sh, got)
 		}
+		path, _ := os.ReadFile(netrc + ".path")
+		if _, err := os.Stat(string(path)); err == nil || len(path) == 0 { //nolint:gosec // the path was written by the stub in a temp dir
+			t.Errorf("%s: the netrc %q is still there after the command (%v)", sh, path, err)
+		}
+	}
+}
+
+// checkStubs checks that printf stayed a builtin and the netrc was private.
+func checkStubs(t *testing.T, sh, marker, lsFile string) {
+	t.Helper()
+	if _, err := os.Stat(marker); err == nil {
+		t.Errorf("%s: an external printf ran", sh)
+	}
+	if ls, _ := os.ReadFile(lsFile); !strings.HasPrefix(string(ls), "-rw------- ") {
+		t.Errorf("%s: netrc mode: %q", sh, ls)
+	}
+}
+
+// checkPipEnv checks the environment the stub pip (and so its children) saw:
+// the token only in GITLAB_TOKEN, and an index URL without credentials.
+func checkPipEnv(t *testing.T, sh, envFile string) {
+	t.Helper()
+	gotEnv, _ := os.ReadFile(envFile)
+	var index string
+	for _, l := range strings.Split(string(gotEnv), "\n") {
+		if strings.Contains(l, shellToken) && !strings.HasPrefix(l, "GITLAB_TOKEN=") {
+			t.Errorf("%s: token in the environment line %q", sh, l)
+		}
+		if v, ok := strings.CutPrefix(l, "PIP_INDEX_URL="); ok {
+			index = v
+		}
+	}
+	if u, err := url.Parse(index); err != nil || u.User != nil || u.Host != "gitlab.corp:8443" || u.Path != "/api/v4/projects/42/packages/pypi/simple" {
+		t.Errorf("%s: PIP_INDEX_URL = %q (%v)", sh, index, err)
 	}
 }
 

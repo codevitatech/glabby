@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
 // wholeSchema is the shape of gitlab.com's answer to an unnamed __type query:
@@ -27,10 +27,21 @@ func wholeSchema() string {
 // field) is asked once per schemaRetry, however many types a list needs, and
 // the list still works with its full query.
 func TestRefusedIntrospectionIsAskedOncePerRetry(t *testing.T) {
-	answers := map[string]string{
-		"whole schema": wholeSchema(),
-		"over 16 MiB":  strings.Repeat(" ", ratelimit.MaxBodyBytes+1),
-		"no __type":    `{"errors":[{"message":"Field '__type' doesn't exist on type 'Query'"}]}`,
+	text := func(s string) func(io.Writer) {
+		return func(w io.Writer) { _, _ = io.WriteString(w, s) }
+	}
+	answers := map[string]func(io.Writer){
+		"whole schema": text(wholeSchema()),
+		// Streamed in 1 MiB pieces: the 16 MiB body is never held.
+		"over 16 MiB": func(w io.Writer) {
+			pad := strings.Repeat(" ", 1<<20)
+			for left := ratelimit.MaxBodyBytes + 1; left > 0; left -= len(pad) {
+				if _, err := io.WriteString(w, pad[:min(left, len(pad))]); err != nil {
+					return
+				}
+			}
+		},
+		"no __type": text(`{"errors":[{"message":"Field '__type' doesn't exist on type 'Query'"}]}`),
 	}
 	ctx, scope := context.Background(), model.Scope{Path: "g/p"}
 	lists := map[string]func(Client) error{
@@ -50,7 +61,7 @@ func TestRefusedIntrospectionIsAskedOncePerRetry(t *testing.T) {
 	}
 }
 
-func checkAskedOnce(t *testing.T, answer, list string, call func(Client) error) {
+func checkAskedOnce(t *testing.T, answer func(io.Writer), list string, call func(Client) error) {
 	t.Helper()
 	var asked atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -65,7 +76,7 @@ func checkAskedOnce(t *testing.T, answer, list string, call func(Client) error) 
 		if req.OperationName != "schemaFields" || !strings.HasPrefix(req.Query, "query schemaFields") {
 			t.Errorf("operationName %q, query %.40q: gitlab.com sends its whole schema unless both name the operation", req.OperationName, req.Query)
 		}
-		_, _ = io.WriteString(w, answer)
+		answer(w)
 	}))
 	t.Cleanup(srv.Close)
 	c := newTestClient(t, srv)

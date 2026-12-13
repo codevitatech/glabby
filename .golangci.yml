@@ -52,7 +52,7 @@ linters:
           deny:
             - pkg: net/http
               desc: views and widgets never do network I/O; use internal/gitlab through a tea.Cmd
-            - pkg: gitlab.com/yagizkambak/glabby/internal/ratelimit
+            - pkg: gitlab.com/codevita-solutions/glabby/internal/ratelimit
               desc: rate limiting belongs to internal/gitlab and the poller
         lower-layers-no-ui:
           list-mode: lax
@@ -64,7 +64,7 @@ linters:
             - "**/internal/model/**"
             - "**/internal/gitlab/**"
           deny:
-            - pkg: gitlab.com/yagizkambak/glabby/internal/ui
+            - pkg: gitlab.com/codevita-solutions/glabby/internal/ui
               desc: lower layers must not import the UI
         components-no-views:
           list-mode: lax
@@ -72,7 +72,7 @@ linters:
             - "!$test"
             - "**/internal/ui/components/**"
           deny:
-            - pkg: gitlab.com/yagizkambak/glabby/internal/ui/views
+            - pkg: gitlab.com/codevita-solutions/glabby/internal/ui/views
               desc: components are below views
     gosec:
       excludes:

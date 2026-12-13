@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strconv"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // ArtifactStream is one open artifact download. The caller closes Body.

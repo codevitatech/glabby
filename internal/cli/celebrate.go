@@ -13,11 +13,11 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/celebrate"
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/experiments"
-	"gitlab.com/yagizkambak/glabby/internal/state"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/celebrate"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/experiments"
+	"gitlab.com/codevita-solutions/glabby/internal/state"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
 )
 
 // kernelRelease is where a WSL kernel names itself ("...-microsoft-standard-WSL2").

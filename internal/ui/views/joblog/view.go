@@ -13,15 +13,16 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/trace"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/modal"
-	"gitlab.com/yagizkambak/glabby/internal/ui/filedialog"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/trace"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/modal"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/promptmodal"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/filedialog"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 const actionTimeout = 30 * time.Second
@@ -69,6 +70,7 @@ type View struct {
 	query     string
 	notice    string
 	pending   modal.Pending
+	prompt    *promptmodal.Model
 	dl        filedialog.Dialog
 	// copy caps, set by New; tests lower them.
 	copyMaxLines, copyMaxBytes int
@@ -132,11 +134,14 @@ func (v *View) Hints() []ui.Hint {
 	if v.dl.Shown() {
 		return v.dl.Hints()
 	}
+	if v.prompt != nil {
+		return v.prompt.Hints()
+	}
 	if v.pending.Active() {
 		return []ui.Hint{{Key: "y/enter", Label: "confirm"}, {Key: "n/esc", Label: "cancel"}}
 	}
 	ro := !v.deps.CanWrite
-	return []ui.Hint{
+	hints := []ui.Hint{
 		{Key: "j/k", Label: "scroll"},
 		{Key: "g/G", Label: "top/bottom"},
 		{Key: "f", Label: "follow"},
@@ -150,6 +155,10 @@ func (v *View) Hints() []ui.Hint {
 		{Key: "r", Label: "retry", Disabled: ro, Prio: 1},
 		{Key: "c", Label: "cancel", Disabled: ro, Prio: 1},
 	}
+	if v.promptAvailable() {
+		hints = append(hints, ui.Hint{Key: "P", Label: "prompt"})
+	}
+	return hints
 }
 
 // Subscriptions returns the single polling job, or nil once the trace hit the size cap.
@@ -163,7 +172,7 @@ func (v *View) Subscriptions() []poller.Job {
 // CapturingInput is true while the artifact dialog or a confirmation modal is
 // open, the search prompt is being typed, or a line selection is active.
 func (v *View) CapturingInput() bool {
-	return v.dl.Active() || v.pending.Active() || v.searching || v.selecting
+	return v.dl.Active() || v.pending.Active() || v.prompt != nil || v.searching || v.selecting
 }
 
 func (v *View) bodyHeight(height int) int {
@@ -177,7 +186,7 @@ func (v *View) bodyHeight(height int) int {
 // Update handles poller results, resizes and keys, then keeps the cursor line
 // inside the window.
 func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
-	if v.dl.Update(msg) {
+	if v.dl.Update(msg) || v.prompt.Update(msg) {
 		return v, nil
 	}
 	var cmd tea.Cmd
@@ -207,6 +216,8 @@ func (v *View) onKey(m tea.KeyMsg) tea.Cmd {
 		return v.dl.Key(m)
 	case v.pending.Active():
 		return v.pending.Key(m)
+	case v.prompt != nil:
+		return v.promptKey(m)
 	case v.searching:
 		v.typeKey(m)
 		return nil
@@ -351,6 +362,8 @@ func (v *View) handleKey(m tea.KeyMsg) tea.Cmd {
 		v.toggleSelect()
 	case "y":
 		return v.copy()
+	case "P":
+		return v.openPrompt()
 	case "d":
 		return v.openDownload()
 	case "/":

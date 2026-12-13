@@ -16,7 +16,11 @@ const (
 )
 
 // repoURL is the one place that names the repository.
-const repoURL = "https://gitlab.com/yagizkambak/glabby"
+const repoURL = "https://gitlab.com/codevita-solutions/glabby"
+
+// PrivacyURL is the page that says what telemetry sends and what the receiver
+// does with it (PRIVACY.md in the public repository).
+func PrivacyURL() string { return repoURL + "/-/blob/main/PRIVACY.md" }
 
 // Link is a labelled URL.
 type Link struct{ Label, URL string }

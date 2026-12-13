@@ -1,6 +1,6 @@
 package install
 
-import "gitlab.com/yagizkambak/glabby/internal/model"
+import "gitlab.com/codevita-solutions/glabby/internal/model"
 
 // Image returns the docker pull commands for tag t of the image at address
 // (from config.Context.ImageAddress, which does not validate). byDigest is ""

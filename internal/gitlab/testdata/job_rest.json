@@ -1,1 +1,1 @@
-{"id":7,"name":"lint","stage":"test","status":"running","duration":1.5,"runner":{"description":"docker-1"},"pipeline":{"iid":3}}
+{"id":7,"name":"lint","stage":"test","status":"running","ref":"main","duration":1.5,"runner":{"description":"docker-1"},"pipeline":{"iid":3,"sha":"a1f3c9e3d4b5a6978877665544332211aabbccdd"}}

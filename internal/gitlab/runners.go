@@ -10,8 +10,8 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 const (
@@ -117,7 +117,7 @@ func (c *client) ListRunners(ctx context.Context, project string) ([]model.Runne
 				GroupRunners   *gqlRunnerPage `json:"groupRunners"`
 			} `json:"project"`
 		}
-		if err := c.graphqlOptionalPage(ctx, &query, build, p.vars, &data); err != nil {
+		if err := c.graphqlOptionalPage(ctx, &query, []string{"CiRunner"}, build, p.vars, &data); err != nil {
 			return nil, fmt.Errorf("list runners: %w", err)
 		}
 		if data.Project == nil {
@@ -270,6 +270,99 @@ func (c *client) CountInstanceRunners(ctx context.Context, project string) (int,
 	return n, nil
 }
 
+// ListInstanceRunners lists one page of instance runners through the REST API.
+func (c *client) ListInstanceRunners(ctx context.Context, project string, page int) (model.Page[model.Runner], error) {
+	if page < 1 {
+		page = 1
+	}
+	opt := struct {
+		Type    string `url:"type"`
+		PerPage int    `url:"per_page"`
+		Page    int    `url:"page"`
+	}{
+		Type: "instance_type", PerPage: runnersPageSize, Page: page,
+	}
+	endpoint := "runners/all"
+	if project != "" {
+		endpoint = fmt.Sprintf("projects/%s/runners", gl.PathEscape(project))
+	}
+	req, err := c.rest.NewRequest(
+		http.MethodGet,
+		endpoint,
+		opt,
+		[]gl.RequestOptionFunc{gl.WithContext(ctx)},
+	)
+	if err != nil {
+		return model.Page[model.Runner]{}, fmt.Errorf("list instance runners: %w", err)
+	}
+	var raw []restInstanceRunner
+	resp, err := c.rest.Do(req, &raw)
+	if err != nil {
+		return model.Page[model.Runner]{}, fmt.Errorf("list instance runners: %w", err)
+	}
+	out := model.Page[model.Runner]{Items: make([]model.Runner, 0, len(raw))}
+	if err := applyInstancePageHeaders(&out, resp); err != nil {
+		return model.Page[model.Runner]{}, err
+	}
+	for _, r := range raw {
+		out.Items = append(out.Items, mapRESTInstanceRunner(r))
+	}
+	return out, nil
+}
+
+type restInstanceRunner struct {
+	ID           int        `json:"id"`
+	Description  string     `json:"description"`
+	Paused       bool       `json:"paused"`
+	Status       string     `json:"status"`
+	RunnerType   string     `json:"runner_type"`
+	TagList      []string   `json:"tag_list"`
+	Version      string     `json:"version"`
+	Platform     string     `json:"platform"`
+	Architecture string     `json:"architecture"`
+	ContactedAt  *time.Time `json:"contacted_at"`
+}
+
+func applyInstancePageHeaders(page *model.Page[model.Runner], resp *gl.Response) error {
+	if resp == nil || resp.Response == nil {
+		return nil
+	}
+	if hdr := resp.Header.Get("X-Total"); hdr != "" {
+		n, err := strconv.Atoi(hdr)
+		if err != nil {
+			return fmt.Errorf("list instance runners: invalid X-Total %q: %w", hdr, err)
+		}
+		page.Total = n
+	}
+	page.Next = resp.Header.Get("X-Next-Page")
+	return nil
+}
+
+func mapRESTInstanceRunner(r restInstanceRunner) model.Runner {
+	runner := model.Runner{
+		ID:          r.ID,
+		Description: textsafe.Text(r.Description),
+		Type:        enumText(r.RunnerType),
+		Status:      enumText(r.Status),
+		Paused:      r.Paused,
+		Tags:        sanitizeAll(r.TagList),
+		Version:     textsafe.Text(r.Version),
+		Platform:    textsafe.Text(r.Platform),
+	}
+	if r.Architecture != "" {
+		arch := textsafe.Text(r.Architecture)
+		if runner.Platform != "" {
+			runner.Platform += "/" + arch
+		} else {
+			runner.Platform = arch
+		}
+	}
+	if r.ContactedAt != nil {
+		runner.ContactedAt = *r.ContactedAt
+	}
+	return runner
+}
+
 type jsonRaw struct{}
 
 func (c *client) RunnerJobs(ctx context.Context, runnerID int, limit int) ([]model.ProjectJob, error) {
@@ -309,7 +402,8 @@ func (c *client) RunnerJobs(ctx context.Context, runnerID int, limit int) ([]mod
 		CreatedAt      string   `json:"created_at"`
 		StartedAt      string   `json:"started_at"`
 		Pipeline       *struct {
-			IID int `json:"iid"`
+			IID int    `json:"iid"`
+			SHA string `json:"sha"`
 		} `json:"pipeline"`
 	}
 	if _, err := c.rest.Do(req, &raw); err != nil {
@@ -339,6 +433,7 @@ func (c *client) RunnerJobs(ctx context.Context, runnerID int, limit int) ([]mod
 		pj.CreatedAt = parseTime(r.CreatedAt)
 		if r.Pipeline != nil {
 			pj.PipelineIID = r.Pipeline.IID
+			pj.SHA = hexSHA(r.Pipeline.SHA)
 		}
 		out = append(out, pj)
 	}
@@ -346,8 +441,8 @@ func (c *client) RunnerJobs(ctx context.Context, runnerID int, limit int) ([]mod
 }
 
 func (c *client) SetRunnerPaused(ctx context.Context, runnerID int, paused bool) error {
-	_, _, err := c.rest.Runners.UpdateRunnerDetails(int64(runnerID), &gl.UpdateRunnerDetailsOptions{
+	err := c.writeIgnoringAnswer(ctx, http.MethodPut, fmt.Sprintf("runners/%d", runnerID), &gl.UpdateRunnerDetailsOptions{
 		Paused: gl.Ptr(paused),
-	}, gl.WithContext(ctx))
+	})
 	return wrapWriteError("update runner", err)
 }

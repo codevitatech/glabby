@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/trace"
+	"gitlab.com/codevita-solutions/glabby/internal/trace"
 )
 
 func TestIndexDeepSections(t *testing.T) {

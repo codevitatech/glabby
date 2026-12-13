@@ -1,6 +1,8 @@
-module gitlab.com/yagizkambak/glabby
+module gitlab.com/codevita-solutions/glabby
 
 go 1.27
+
+toolchain go1.27.5
 
 require (
 	github.com/charmbracelet/bubbletea v1.3.10

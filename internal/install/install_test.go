@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 const (
@@ -49,7 +49,7 @@ func TestPackageCommands(t *testing.T) {
 			fs("gradle", "build.gradle", `implementation( "com.acme:app:1.0-SNAPSHOT" )`),
 		}},
 		{pkg("pypi", "acme-tool", "1.2.3rc1.post2"), []Form{
-			f("pip", `PIP_INDEX_URL="https://__token__:$GITLAB_TOKEN@gitlab.corp:8443/api/v4/projects/42/packages/pypi/simple" pip install --only-binary=:all: acme-tool==1.2.3rc1.post2`),
+			f("pip", `(f=$(mktemp) && trap 'rm -f "$f"' EXIT && trap 'exit 130' INT HUP TERM && printf 'machine %s login __token__ password %s\n' gitlab.corp "$GITLAB_TOKEN" >| "$f" && NETRC="$f" PIP_INDEX_URL="https://gitlab.corp:8443/api/v4/projects/42/packages/pypi/simple" pip install --only-binary=:all: acme-tool==1.2.3rc1.post2)`),
 		}},
 		{pkg("composer", "acme/tool", "1.0.0"), []Form{fn("composer", "composer require acme/tool:1.0.0")}},
 		{pkg("conan", "zlib", "1.3"), []Form{fn("conan", "conan install --requires=zlib/1.3 -r gitlab")}},

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
-	"gitlab.com/yagizkambak/glabby/internal/fsutil/fsutiltest"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil/fsutiltest"
 )
 
 func TestLoadRefusesFIFO(t *testing.T) {

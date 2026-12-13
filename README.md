@@ -8,7 +8,7 @@
 <p align="center"><b>A keyboard-first terminal UI for GitLab.</b></p>
 
 <p align="center">
-  <a href="https://gitlab.com/yagizkambak/glabby/-/releases"><img src="https://img.shields.io/gitlab/v/release/yagizkambak%2Fglabby?sort=semver&label=release&color=FC6D26" alt="Latest release"></a>
+  <a href="https://gitlab.com/codevita-solutions/glabby/-/releases"><img src="https://img.shields.io/gitlab/v/release/codevita-solutions%2Fglabby?sort=semver&label=release&color=FC6D26" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
   <img src="https://img.shields.io/badge/go-1.27-00ADD8" alt="Go 1.27">
   <img src="https://img.shields.io/badge/platform-linux%20%7C%20macOS%20%7C%20windows-555" alt="Linux, macOS and Windows">
@@ -75,15 +75,26 @@ rings the terminal bell (`--no-bell` turns the bell off).
 
 ### Prebuilt binaries
 
-Download the archive for your system (Linux, macOS or Windows; amd64 or arm64)
-from the [releases page](https://gitlab.com/yagizkambak/glabby/-/releases),
-verify it against `checksums.txt` and put `glabby` on your `PATH`:
+Download the archive for your system (Linux, macOS or Windows; amd64 or arm64),
+verify it against `checksums.txt` and put `glabby` on your `PATH`. From v1.1.0
+on, the links below count the download (no address or other data is stored,
+see [PRIVACY.md](PRIVACY.md)) and then redirect to the file on GitLab:
 
 ```bash
+VERSION=1.1.0   # the release you want, without the leading v
+BASE=https://glabby-insights.codevita.solutions/dl/$VERSION
+curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
+curl -LO "$BASE/checksums.txt"
 sha256sum --ignore-missing -c checksums.txt
-tar xzf glabby_*_linux_amd64.tar.gz glabby
+tar xzf "glabby_${VERSION}_linux_amd64.tar.gz" glabby
 sudo install glabby /usr/local/bin/
 ```
+
+The files of a release are `glabby_<version>_linux_{amd64,arm64}.tar.gz`,
+`glabby_<version>_darwin_{amd64,arm64}.tar.gz`,
+`glabby_<version>_windows_{amd64,arm64}.zip` and `checksums.txt`. They are
+also on the [releases page](https://gitlab.com/codevita-solutions/glabby/-/releases)
+(direct links there are not counted).
 
 The binaries are not signed. On macOS, remove the quarantine flag with
 `xattr -d com.apple.quarantine glabby`.
@@ -93,13 +104,13 @@ The binaries are not signed. On macOS, remove the quarantine flag with
 Requires Go 1.27.
 
 ```bash
-go install gitlab.com/yagizkambak/glabby/cmd/glabby@latest
+go install gitlab.com/codevita-solutions/glabby/cmd/glabby@latest
 ```
 
 ### From source
 
 ```bash
-git clone https://gitlab.com/yagizkambak/glabby.git
+git clone https://gitlab.com/codevita-solutions/glabby.git
 cd glabby
 make build        # writes bin/glabby
 ```
@@ -264,12 +275,52 @@ project, branch, log or user name. This build has no endpoint unless
 - `glabby config set-telemetry off`, `DO_NOT_TRACK=1` or `--no-telemetry` turn
   it off.
 
+What is sent, what never is, and what the receiver does with it:
+[PRIVACY.md](PRIVACY.md).
+
 ## Experimental features
 
 `celebrate` (`--experimental celebrate`, or `experimental: [celebrate]` in the
 configuration) shows a short celebration for production deploys and, from 15 to
 31 December, for the first passed pipeline of the day. It is off by default;
 sound also needs `celebrate_sound: true`.
+
+`failure-prompt` (`--experimental failure-prompt`, or
+`experimental: [failure-prompt]` in the configuration) adds `P prompt` to failed
+jobs in the log, `:jobs` and the pipeline graph. The preview builds a redacted
+prompt from the job log; it is copied only when you press `y`.
+
+`ai-handoff` (`experimental: [failure-prompt, ai-handoff]`) adds `a ask <tool>`
+to that preview. It hands the prompt to an AI tool you already run on your
+machine; glabby never calls an AI service, holds no AI key and picks no model.
+`ai.command` is a top-level key of `config.yaml`: an argument list (no shell)
+in which exactly one element is `{prompt}`. Start the tool in a mode that asks
+before it acts or only plans:
+
+```yaml
+ai:
+  command: ["claude", "--permission-mode", "plan", "{prompt}"]
+  # ["gemini", "-i", "{prompt}"]
+  # ["agy", "--mode", "plan", "-i", "{prompt}"]
+  # ["kiro-cli", "chat", "{prompt}"]
+  # ["ollama", "run", "qwen3", "{prompt}"]
+  # workdir: start    # run in the directory glabby started in
+```
+
+`a` suspends glabby, runs the tool with the GitLab variables removed from its
+environment, then shows `[ai tool exited: <status>] press enter to return to
+glabby`. The prompt is cut to 100 KiB (24 KiB on Windows); if it is still too
+large, `a` is refused and `y` copies it. If the tool talks to a remote model,
+the prompt text leaves your machine; the preview help (`?`) says so, and the
+argument is visible in your process list like any command-line argument.
+
+A CI log is text somebody else wrote, so it can contain instructions for the
+model. glabby puts it under a fixed warning line in an `## Untrusted CI data`
+block, removes hidden characters, refuses flags that let a tool act without
+asking (`--dangerously-skip-permissions`, `--yolo` and similar), and starts the
+tool in a new empty temporary folder so it cannot see or change your files
+unless you ask. `ai.workdir: start` runs it in the directory glabby was started
+in instead; do that only with a tool that asks before it acts.
 
 ## Troubleshooting
 
@@ -280,7 +331,7 @@ large TLS handshakes. glabby retries without the post-quantum key exchange;
 ## Contributing
 
 Bug reports and ideas are welcome as
-[issues](https://gitlab.com/yagizkambak/glabby/-/issues). Please include the
+[issues](https://gitlab.com/codevita-solutions/glabby/-/issues). Please include the
 diagnostics that `y` copies on the `:about` screen; they contain no user, host
 or project name.
 

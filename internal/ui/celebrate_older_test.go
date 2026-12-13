@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // A list that shows an older success instead of a newer blocked or failed

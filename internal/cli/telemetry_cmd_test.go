@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 const fixedID = "3f1c9a2e-7b4d-4e21-9c0a-5d8e1f6a2b70"
@@ -138,7 +138,7 @@ func TestTelemetryShowEndpointAndNothingWhenOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "endpoint   https://insights.example   (does not read or log IP addresses)") {
+	if !strings.Contains(out, "endpoint   https://insights.example\n") || !strings.Contains(out, "the payload has no IP address; the server sees the connection's address") || strings.Contains(out, "does not read or log") || !strings.Contains(out, "privacy    https://") || !strings.Contains(out, "/-/blob/main/PRIVACY.md") {
 		t.Fatalf("endpoint line:\n%s", out)
 	}
 	if strings.Contains(out, "install_id") || !strings.Contains(out, "nothing: telemetry is off") {
@@ -374,5 +374,25 @@ func TestSetTelemetryOffWithAStuckLockSaysSo(t *testing.T) {
 	}
 	if got := loadCfg(t, cfg); got.Telemetry != "off" {
 		t.Fatalf("config %+v", got)
+	}
+}
+
+// A build without a receiver must not claim that counts are sent.
+func TestSetTelemetryOnSaysNothingIsSentWithoutAnEndpoint(t *testing.T) {
+	env, _ := testTelemetryEnv(t, "", "")
+	out, err := runTelemetry(t, telemetryCfg(t, ""), env, "config", "set-telemetry", "on")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "are sent once a day") || !strings.Contains(out, "no receiver") {
+		t.Fatalf("without an endpoint the message must say nothing is sent:\n%s", out)
+	}
+	env, _ = testTelemetryEnv(t, "", "https://insights.example")
+	out, err = runTelemetry(t, telemetryCfg(t, ""), env, "config", "set-telemetry", "on")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "are sent once a day") || strings.Contains(out, "no receiver") {
+		t.Fatalf("with an endpoint the message must say counts are sent:\n%s", out)
 	}
 }

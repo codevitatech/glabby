@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 )
 
 // rig is one machine: a state directory shared by several counters (the

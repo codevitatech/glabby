@@ -4,12 +4,12 @@ import (
 	"reflect"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/joblog"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/newpipeline"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/pipeline"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/joblog"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/newpipeline"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/pipeline"
 )
 
 // The screens opened from another one are not modules, so the module test does

@@ -1,17 +1,19 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/auth"
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab/gitlabtest"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/auth"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab/gitlabtest"
 )
 
 func TestAboutSourceLabelClosedSet(t *testing.T) {
@@ -81,5 +83,50 @@ func TestAboutConnectSetsTokenSourceAndScope(t *testing.T) {
 	d, err = connect(context.Background(), cx, res, fake(nil, context.DeadlineExceeded), log)
 	if err != nil || d.TokenScope != "" || d.TokenSource != "GITLAB_TOKEN" {
 		t.Fatalf("scopes unavailable: %+v %v", d, err)
+	}
+}
+
+func TestConnectTokenCheckLineTerminalAndPipe(t *testing.T) {
+	res := auth.Resolver{Getenv: func(k string) string {
+		if k == "GITLAB_TOKEN" {
+			return "glpat-start-line"
+		}
+		return ""
+	}}
+	cx := config.Context{Name: "work", Host: "gitlab.com"}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	fake := func(string, string, ...gitlab.Option) (gitlab.Client, error) {
+		return &gitlabtest.Fake{TokenScopesFn: func(context.Context) ([]string, error) {
+			return []string{"api"}, nil
+		}}, nil
+	}
+
+	var terminal bytes.Buffer
+	if _, err := connectWithStderr(context.Background(), cx, res, fake, log, &terminal, true); err != nil {
+		t.Fatal(err)
+	}
+	const want = "\x1b[2mglabby: checking the token on gitlab.com … (ctrl+c quits)\x1b[0m\r\x1b[2K"
+	if got := terminal.String(); got != want {
+		t.Fatalf("terminal text = %q, want %q", got, want)
+	}
+
+	read, write, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = read.Close() }()
+	defer func() { _ = write.Close() }()
+	if _, err := connectWithStderr(context.Background(), cx, res, fake, log, write, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := write.Close(); err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) != 0 {
+		t.Fatalf("pipe text = %q, want empty", data)
 	}
 }

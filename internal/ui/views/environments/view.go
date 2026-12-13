@@ -12,19 +12,19 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/chip"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/form"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/modal"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/joblog"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/chip"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/form"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/modal"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/joblog"
 )
 
 const (
@@ -127,6 +127,7 @@ type View struct {
 	envs   []model.Environment
 	loaded bool
 	err    error
+	goodAt time.Time // last good list answer
 	jobs   []poller.Job
 
 	cur    listview.Cursor
@@ -341,7 +342,7 @@ func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
 func (v *View) onLoaded(items []model.Environment) tea.Cmd {
 	name := v.selectedName()
 	celebrate := v.deps.ProductionCelebration(v.envs, items)
-	v.envs, v.loaded, v.err = items, true, nil
+	v.envs, v.loaded, v.err, v.goodAt = items, true, nil, v.now()
 	// A changed newest deployment makes the cached history stale: one refetch per real change.
 	for _, e := range v.envs {
 		if c := v.cache[e.Name]; c != nil && !c.fetching && e.Last != nil && c.lastID != e.Last.ID {
@@ -659,6 +660,19 @@ func (v *View) refCell(d model.Deployment, w int, style func(lipgloss.Style) lip
 		style(lipgloss.NewStyle()).Render(" ") + style(theme.Dim).Render(sha)
 }
 
+// statusLine is the blank separator under the rows; once rows exist it carries
+// a failing poll and the age of the rows shown.
+func (v *View) statusLine(width int) string {
+	if v.err == nil || !v.loaded {
+		return ""
+	}
+	age := v.age(v.goodAt)
+	if age == "now" {
+		age = "<1m"
+	}
+	return theme.Warn.Render(ansi.Truncate("⚠ "+ui.ErrText(v.err)+" · rows from "+age+" ago · retrying", width, "…"))
+}
+
 // View renders the list, the dock and any open form or modal.
 func (v *View) View(width, height int) string {
 	if width <= 0 || height <= 0 {
@@ -682,8 +696,9 @@ func (v *View) View(width, height int) string {
 	}
 
 	lines := append([]string{v.filterLine(width), ansi.Truncate(listview.Header(layout, cols, width), width, "")}, body...)
-	if len(dock) > 0 {
-		lines = append(lines, "")
+	status := v.statusLine(width)
+	if len(dock) > 0 || status != "" {
+		lines = append(lines, status)
 		lines = append(lines, dock...)
 	}
 	if len(lines) > height {

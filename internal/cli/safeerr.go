@@ -3,7 +3,7 @@ package cli
 import (
 	"strings"
 
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // SafeErrorText is err's text for the terminal: every line goes through

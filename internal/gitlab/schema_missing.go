@@ -36,24 +36,38 @@ var (
 	missingTypeRE  = regexp.MustCompile(`^No such type (\w+), so it can't be a fragment condition`)
 )
 
-// learnMissing records the optional fields of query that err, the server's own
+// learnMissing records the optional fields of types that err, the server's own
 // answer, says do not exist, for the life of the client. It reports whether
 // there is one, so that the query is built again, also when another request
-// learned it meanwhile. A permission or a transient error has another text and teaches
-// nothing, and an answer teaches nothing about a field it was not asked for.
-func (c *client) learnMissing(query string, err error) bool {
+// learned it meanwhile. A permission or a transient error has another text and
+// teaches nothing, and an answer teaches nothing about a type or field the
+// query did not select.
+func (c *client) learnMissing(query string, types []string, err error) bool {
 	var gqlErr *GraphQLError
 	if !errors.As(err, &gqlErr) {
 		return false
 	}
 	learned := false
 	for _, msg := range gqlErr.Messages {
-		if m := missingFieldRE.FindStringSubmatch(msg); m != nil {
-			learned = (selects(query, m[1]) && c.markMissing(m[2], m[1])) || learned
-		} else if m := missingTypeRE.FindStringSubmatch(msg); m != nil {
-			for _, f := range optionalFields()[m[1]] {
-				learned = (selects(query, m[1]) && c.markMissing(m[1], f)) || learned
-			}
+		if c.learnOneMissing(query, types, msg) {
+			learned = true
+		}
+	}
+	return learned
+}
+
+func (c *client) learnOneMissing(query string, types []string, msg string) bool {
+	if m := missingFieldRE.FindStringSubmatch(msg); m != nil {
+		return slices.Contains(types, m[2]) && selects(query, m[1]) && c.markMissing(m[2], m[1])
+	}
+	m := missingTypeRE.FindStringSubmatch(msg)
+	if m == nil || !slices.Contains(types, m[1]) || !selects(query, m[1]) {
+		return false
+	}
+	learned := false
+	for _, f := range optionalFields()[m[1]] {
+		if c.markMissing(m[1], f) {
+			learned = true
 		}
 	}
 	return learned
@@ -90,22 +104,28 @@ func (c *client) isMissing(typ, field string) bool {
 	return c.missing[[2]string{typ, field}]
 }
 
-// graphqlOptional runs the query that build makes for the fields the server is
-// known to have. When the server answers that an optional field does not exist
-// (its schema could not be read, or an older answer is stale), it builds and
-// asks once more without it.
-func (c *client) graphqlOptional(ctx context.Context, build func() string, vars map[string]any, out any) error {
+// graphqlOptional runs the query that build makes for the fields of types the
+// server is known to have. When the server answers that an optional field of
+// types does not exist (its schema could not be read, or an older answer is
+// stale), it builds and asks once more when the rebuilt query differs.
+func (c *client) graphqlOptional(ctx context.Context, types []string, build func() string, vars map[string]any, out any) error {
 	query := build()
-	return c.graphqlOptionalPage(ctx, &query, build, vars, out)
+	return c.graphqlOptionalPage(ctx, &query, types, build, vars, out)
 }
 
 // graphqlOptionalPage is graphqlOptional for a query that several pages share:
-// it replaces *query only when the server taught something.
-func (c *client) graphqlOptionalPage(ctx context.Context, query *string, build func() string, vars map[string]any, out any) error {
-	err := c.graphql(ctx, *query, vars, out)
-	if !c.learnMissing(*query, err) {
+// it replaces *query and asks again only when a learned field changes the
+// rebuilt query.
+func (c *client) graphqlOptionalPage(ctx context.Context, query *string, types []string, build func() string, vars map[string]any, out any) error {
+	failed := *query
+	err := c.graphql(ctx, failed, vars, out)
+	if !c.learnMissing(failed, types, err) {
 		return err
 	}
-	*query = build()
+	next := build()
+	if next == failed {
+		return err
+	}
+	*query = next
 	return c.graphql(ctx, *query, vars, out)
 }

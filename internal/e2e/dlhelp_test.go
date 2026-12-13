@@ -106,7 +106,7 @@ func (s *session) outcome(mark int, d time.Duration) string {
 // in the output before the last key.
 func (k fileKind) begin(w *world) (*session, int) {
 	s := w.start()
-	s.mustSee("glabby", 8*time.Second)
+	s.mustSeeUI(8 * time.Second)
 	s.drive(k.keys[:len(k.keys)-1])
 	mark := s.rawLen()
 	s.send(k.keys[len(k.keys)-1])

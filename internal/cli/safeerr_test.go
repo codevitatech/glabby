@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/cli"
+	"gitlab.com/codevita-solutions/glabby/internal/cli"
 )
 
 func TestSafeErrorTextKeepsLinesAndDropsControls(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
 )
 
 func TestLoadContextFlagChecksRegistryHost(t *testing.T) {

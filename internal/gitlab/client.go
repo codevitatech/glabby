@@ -22,10 +22,10 @@ import (
 	"golang.org/x/oauth2"
 	"golang.org/x/time/rate"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // ListPipelinesOptions filters a pipeline listing. First 0 means 20.
@@ -77,6 +77,10 @@ type Client interface {
 	PlayJob(ctx context.Context, project string, jobID int, vars []model.Variable) (model.JobState, error)
 	ListRefs(ctx context.Context, project, query string) ([]model.Ref, error)
 	PipelineInputs(ctx context.Context, project, ref string) ([]model.PipelineInput, error)
+	// RepositoryFile reads a raw file from a project repository at ref, capped at 256 KiB.
+	RepositoryFile(ctx context.Context, project, path, ref string, limit int64) ([]byte, error)
+	// CommitChangedFiles lists the file paths changed by sha (at most 200).
+	CommitChangedFiles(ctx context.Context, project, sha string) ([]string, error)
 	ListMergeRequests(ctx context.Context, project string, opt ListMergeRequestsOptions) (model.Page[model.MergeRequest], error)
 	ApproveMergeRequest(ctx context.Context, project string, iid int) error
 	UnapproveMergeRequest(ctx context.Context, project string, iid int) error
@@ -93,6 +97,7 @@ type Client interface {
 	PlaySchedule(ctx context.Context, project string, id int) error
 	SetScheduleActive(ctx context.Context, project string, id int, active bool) error
 	ListRunners(ctx context.Context, project string) ([]model.Runner, error)
+	ListInstanceRunners(ctx context.Context, project string, page int) (model.Page[model.Runner], error)
 	RunnerJobs(ctx context.Context, runnerID int, limit int) ([]model.ProjectJob, error)
 	SetRunnerPaused(ctx context.Context, runnerID int, paused bool) error
 	// ListJobArtifacts lists the downloadable files of a job: the archive first,

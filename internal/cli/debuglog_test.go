@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
 )
 
 func TestDebugLoggerPermissions(t *testing.T) {

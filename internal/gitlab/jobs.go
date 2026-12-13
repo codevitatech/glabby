@@ -13,13 +13,15 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // maxTraceBody bounds one trace read so a hostile or huge log cannot exhaust memory.
-const maxTraceBody = 64 << 20
+// A variable only so the tests can cross the cap with a small body (a 64 MiB one
+// costs a -race run about 850 MB); the value is pinned by TestMaxTraceBodyIs64MiB.
+var maxTraceBody int64 = 64 << 20
 
 // ErrTraceCapped is returned by JobTrace, together with the bytes read so far,
 // when a server that ignores Range (it answers 200 with the whole log) has more
@@ -40,7 +42,7 @@ const projectJobsQuery = `query($p: ID!, $statuses: [CiJobStatus!], $first: Int)
         detailedStatus { action { confirmationMessage } }
         stage { name }
         runner { description }
-        pipeline { iid }
+        pipeline { iid ... on Pipeline { sha } }
       }
     }
   }
@@ -68,6 +70,7 @@ type projectJobNode struct {
 	} `json:"runner"`
 	Pipeline *struct {
 		IID string `json:"iid"`
+		SHA string `json:"sha"`
 	} `json:"pipeline"`
 	DetailedStatus *struct {
 		Action *struct {
@@ -95,22 +98,33 @@ func (c *client) GetJob(ctx context.Context, project string, jobID int) (model.J
 		Name     string  `json:"name"`
 		Stage    string  `json:"stage"`
 		Status   string  `json:"status"`
+		Ref      string  `json:"ref"`
 		Duration float64 `json:"duration"`
-		Runner   struct {
+		Commit   struct {
+			ID string `json:"id"`
+		} `json:"commit"`
+		Runner struct {
 			Description string `json:"description"`
 		} `json:"runner"`
 		Pipeline struct {
-			IID int `json:"iid"`
+			IID int    `json:"iid"`
+			SHA string `json:"sha"`
 		} `json:"pipeline"`
 	}
 	if _, err := c.rest.Do(req, &j); err != nil {
 		return model.JobState{}, err
+	}
+	sha := hexSHA(j.Pipeline.SHA)
+	if sha == "" {
+		sha = hexSHA(j.Commit.ID)
 	}
 	return model.JobState{
 		ID:          j.ID,
 		Name:        textsafe.Text(j.Name),
 		Stage:       textsafe.Text(j.Stage),
 		Status:      toStatus(j.Status),
+		Ref:         textsafe.Ident(j.Ref),
+		SHA:         sha,
 		Duration:    time.Duration(j.Duration * float64(time.Second)),
 		Runner:      textsafe.Text(j.Runner.Description),
 		PipelineIID: j.Pipeline.IID,
@@ -248,6 +262,7 @@ func toProjectJob(nd projectJobNode) model.ProjectJob {
 	}
 	if nd.Pipeline != nil {
 		pj.PipelineIID, _ = strconv.Atoi(nd.Pipeline.IID)
+		pj.SHA = hexSHA(nd.Pipeline.SHA)
 	}
 	pj.CreatedAt = parseTimePtr(nd.CreatedAt)
 	return pj

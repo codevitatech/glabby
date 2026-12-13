@@ -15,8 +15,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 const defaultPoll = 5 * time.Second
@@ -116,6 +117,7 @@ func NormalizeHost(h string) string {
 type Config struct {
 	CurrentContext string    `yaml:"current-context"`
 	Contexts       []Context `yaml:"contexts"`
+	AI             AIConfig  `yaml:"ai,omitempty"`
 	// Theme names the colour theme (see internal/ui/theme); empty means default.
 	Theme string `yaml:"theme,omitempty"`
 	// DownloadDir is where artifacts are saved; empty means the default (see internal/download).
@@ -130,6 +132,12 @@ type Config struct {
 	Telemetry string `yaml:"telemetry,omitempty"`
 	// TelemetryChosen is the local date (YYYY-MM-DD) the choice was made; `telemetry show` prints it.
 	TelemetryChosen string `yaml:"telemetry_chosen,omitempty"`
+}
+
+// AIConfig configures the optional AI handoff command.
+type AIConfig struct {
+	Command []string `yaml:"command,omitempty"`
+	Workdir string   `yaml:"workdir,omitempty"`
 }
 
 const defaultMaxDownload = int64(2) << 30
@@ -229,20 +237,34 @@ func Load(path string) (*Config, error) {
 func LoadLenient(path string) (*Config, error) { return load(path) }
 
 // readError is "read config: <reason> (<path>)": the reason of the failed read
-// and where, with the home directory as ~. The chain stays unwrappable, so
-// errors.Is still finds ErrNotRegular, ErrTooLarge and fs.ErrPermission.
+// and where, with the home directory as ~ and control or hidden characters
+// escaped through textsafe.Value. The chain stays unwrappable, so errors.Is
+// still finds ErrNotRegular, ErrTooLarge and fs.ErrPermission.
 type readError struct {
 	path string
 	err  error
 }
 
 func (e *readError) Error() string {
-	return fmt.Sprintf("read config: %v (%s)", fsutil.Reason(e.err), fsutil.Tilde(e.path))
+	return fmt.Sprintf("read config: %v (%s)", fsutil.Reason(e.err), textsafe.Value(fsutil.Tilde(e.path)))
 }
 
 func (e *readError) Unwrap() error { return e.err }
 
 var yamlLine = regexp.MustCompile(`line (\d+)`)
+
+const maxYAMLNodes = 10_000
+
+func countYAMLNodes(n *yaml.Node) int {
+	if n == nil {
+		return 0
+	}
+	count := 1
+	for _, child := range n.Content {
+		count += countYAMLNodes(child)
+	}
+	return count
+}
 
 func load(path string) (*Config, error) {
 	data, err := fsutil.ReadRegular(path)
@@ -252,8 +274,18 @@ func load(path string) (*Config, error) {
 	if err != nil {
 		return nil, &readError{path: path, err: err}
 	}
+	var document yaml.Node
+	if err := yaml.Unmarshal(data, &document); err != nil {
+		if m := yamlLine.FindStringSubmatch(err.Error()); m != nil {
+			return nil, fmt.Errorf("config is not valid YAML (line %s)", m[1])
+		}
+		return nil, errors.New("config is not valid YAML")
+	}
+	if countYAMLNodes(&document) > maxYAMLNodes {
+		return nil, errors.New("config: too many entries")
+	}
 	cfg := &Config{}
-	if err := yaml.Unmarshal(data, cfg); err != nil {
+	if err := document.Decode(cfg); err != nil {
 		// The yaml error can quote file content; never forward it.
 		if m := yamlLine.FindStringSubmatch(err.Error()); m != nil {
 			return nil, fmt.Errorf("config is not valid YAML (line %s)", m[1])
@@ -328,7 +360,7 @@ func Update(path string, fn func(*Config) error) error {
 		}
 	}
 	if len(added) > 0 {
-		return fmt.Errorf("invalid config (%s): %w", filepath.Base(path), problemList(added))
+		return fmt.Errorf("invalid config (%s): %w", textsafe.Value(filepath.Base(path)), problemList(added))
 	}
 	return cfg.write(target)
 }
@@ -338,7 +370,7 @@ func Update(path string, fn func(*Config) error) error {
 // every problem.
 func (c *Config) Validate(path string) error {
 	if ps := c.problems(); len(ps) > 0 {
-		return fmt.Errorf("invalid config (%s): %w", filepath.Base(path), problemList(ps))
+		return fmt.Errorf("invalid config (%s): %w", textsafe.Value(filepath.Base(path)), problemList(ps))
 	}
 	return nil
 }

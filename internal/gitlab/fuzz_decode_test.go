@@ -17,8 +17,8 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/safecheck"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/safecheck"
 )
 
 // fuzzCallMax bounds one call. A body at the limits takes about 3 s with -race
@@ -121,6 +121,10 @@ func fuzzServer(f *testing.F) (func() Client, *atomic.Pointer[answers]) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a := cur.Load()
 		w.Header().Set("Content-Type", "application/json")
+		// Each seed builds a client with its own transport; without this its
+		// connection (two goroutines and their buffers on each side) stays open
+		// until the server closes, and 1400 of them are what a -race run holds.
+		w.Header().Set("Connection", "close")
 		w.WriteHeader(a.status)
 		switch {
 		case r.URL.Path == "/api/graphql":
@@ -294,6 +298,10 @@ func FuzzDecoders(f *testing.F) {
 	cases := fuzzCases()
 	newClient, cur := fuzzServer(f)
 	envs, prot := fuzzFixture(f, "environments.json"), fuzzFixture(f, "protected_environments.json")
+	// One copy of each body that does not depend on the case: the seeds share it
+	// (the call only reads a body), instead of holding it once per case.
+	hostile := hostileBodies()
+	bigError := []byte(`{"message":"\u001b]52;c;x\u0007` + strings.Repeat("m", 70<<10) + `","error":{"a":["b"]}}`)
 	for _, tc := range cases {
 		name := firstNonEmpty(tc.gql, firstNonEmpty(tc.prot, tc.rest))
 		f.Add(tc.name, uint8(0), fuzzFixture(f, name))
@@ -302,7 +310,7 @@ func FuzzDecoders(f *testing.F) {
 		for _, b := range edited(f, name) {
 			f.Add(tc.name, uint8(0), b)
 		}
-		for _, b := range hostileBodies() {
+		for _, b := range hostile {
 			f.Add(tc.name, uint8(0), b)
 		}
 		lim := oracleREST
@@ -310,7 +318,7 @@ func FuzzDecoders(f *testing.F) {
 			lim = oracleGraphQL
 		}
 		for i := range fuzzStatuses {
-			f.Add(tc.name, uint8(i), []byte(`{"message":"\u001b]52;c;x\u0007`+strings.Repeat("m", 70<<10)+`","error":{"a":["b"]}}`))
+			f.Add(tc.name, uint8(i), bigError)
 		}
 		for _, x := range overLimits(lim) {
 			f.Add(tc.name, uint8(0), withExtra(f, name, x))

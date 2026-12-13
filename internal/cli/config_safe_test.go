@@ -8,8 +8,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"gitlab.com/yagizkambak/glabby/internal/cli"
-	"gitlab.com/yagizkambak/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/cli"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
 )
 
 // hostileNames are values a hostile config.yaml or a pasted argument may hold.

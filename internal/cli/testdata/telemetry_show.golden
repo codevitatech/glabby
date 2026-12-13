@@ -1,5 +1,6 @@
 telemetry  on   (chosen 2026-11-28 · DO_NOT_TRACK not set · --no-telemetry not set)
 endpoint   <not configured; nothing is sent>
+privacy    https://gitlab.com/codevita-solutions/glabby/-/blob/main/PRIVACY.md
 next send  never (no endpoint is configured)
 
 payload that would be sent:

@@ -128,11 +128,78 @@ func TestHostileStatusesAndEnums(t *testing.T) {
 	}
 }
 
+func TestHostilePipelineIdentifiersAndMetadata(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, field string
+	}{
+		{"sha", "sha"},
+		{"url", "ref"},
+		{"date", "createdAt"},
+		{"iid", "iid"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			gl := newFake(t, true, answerOn("gql:pipelines", func(w http.ResponseWriter, _ *http.Request) {
+				jsonOK(w, hostilizeFields(fixture("pipelines.json"), c.name, c.field))
+			}))
+			w := newWorld(t, gl)
+			s := w.start()
+			s.mustSeeUI(8 * time.Second)
+			waitCount(t, gl, "gql:pipelines")
+			s.mustSee("#1428", 4*time.Second)
+			switch c.name {
+			case "url":
+				s.mustSee(canary(c.name), 2*time.Second)
+			case "date":
+				s.mustSee("created -", 2*time.Second)
+			case "iid":
+				s.send("r")
+				s.mustSee("Retry pipeline #1428", 2*time.Second)
+				if strings.Contains(s.text(), "Retry pipeline #212") {
+					t.Fatal("hostile iid was not replaced by the pipeline ID fallback")
+				}
+				s.send("\x1b")
+			}
+			if !s.answersKeys(2 * time.Second) {
+				t.Fatal("the app did not respond after the hostile pipeline field")
+			}
+			cleanScreen(t, s, false)
+			s.quit()
+		})
+	}
+}
+
+func TestHostilePackageNames(t *testing.T) {
+	t.Parallel()
+	gl := newFake(t, true, answerOn("gql:pkgs", func(w http.ResponseWriter, _ *http.Request) {
+		jsonOK(w, hostilizeFields(fixture("packages_project.json"), "packagename", "name"))
+	}))
+	w := newWorld(t, gl)
+	s := w.start()
+	s.mustSeeUI(8 * time.Second)
+	s.command("pkg")
+	s.mustSee(canary("packagename"), 6*time.Second)
+	waitCount(t, gl, "gql:pkgs")
+	cleanScreen(t, s, false)
+	s.quit()
+}
+
 func checkEnumStep(t *testing.T, st moduleStep) {
 	t.Helper()
-	script := func(route string, w http.ResponseWriter, _ *http.Request, _ []byte) bool {
+	script := func(route string, w http.ResponseWriter, r *http.Request, _ []byte) bool {
+		tag := routeTag("enum", route)
+		if route == "trace" {
+			serveTrace(w, r, hostileTrace(tag))
+			return true
+		}
 		if f := friendlyFiles[route]; f != "" {
-			jsonOK(w, hostilizeOpt(fixture(f), "enum", true))
+			if route == "gql:projjobs" {
+				jsonOK(w, hostilizeOptExcept(fixture(f), tag, true, map[string]bool{"status": true}))
+			} else {
+				jsonOK(w, hostilizeOpt(fixture(f), tag, true))
+			}
 			return true
 		}
 		return false
@@ -140,7 +207,7 @@ func checkEnumStep(t *testing.T, st moduleStep) {
 	gl := newFake(t, true, script)
 	w := newWorld(t, gl)
 	s := w.start()
-	s.mustSee("glabby", 8*time.Second)
+	s.mustSeeUI(8 * time.Second)
 	for _, k := range st.keys {
 		if !strings.HasPrefix(k, "?") { // statuses are hostile too: no text to wait for
 			gl.waitIdle(300*time.Millisecond, 4*time.Second) // the screen of the key before has its data
@@ -149,6 +216,7 @@ func checkEnumStep(t *testing.T, st moduleStep) {
 		}
 	}
 	waitCount(t, gl, st.route)
+	s.mustSeeFold(canary(routeTag("enum", st.route)), 2*time.Second)
 	if !s.answersKeys(2 * time.Second) {
 		t.Fatalf("no answer to a key on %s:\n%s", st.name, tail(s.text(), 600))
 	}

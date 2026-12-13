@@ -9,12 +9,13 @@ import (
 // maxLinkHops bounds a chain of symlinks; more is treated as a loop.
 const maxLinkHops = 40
 
-// Errors of ResolveLink and ReadRegular.
+// Errors of ResolveLink, ReadRegular and ReadOwnFile.
 var (
 	// ErrLinkLoop means the symlink chain does not end (or is longer than 40).
 	ErrLinkLoop = errors.New("symlink loop")
-	// ErrNotRegular means the link target exists but is not a regular file
-	// (a directory, FIFO, device or socket).
+	// ErrNotRegular means the entry exists (or, for ReadOwnFile, is itself a
+	// symlink) and is not a regular file (a directory, FIFO, device, socket or
+	// refused symlink).
 	ErrNotRegular = errors.New("not a regular file")
 	// ErrNoTargetDir means a dangling link points into a directory that does
 	// not exist; it is never created because it is not the app's own.

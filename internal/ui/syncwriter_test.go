@@ -56,3 +56,13 @@ func TestSyncWriterIsTermFile(t *testing.T) {
 		t.Fatal("SyncWriter must satisfy term.File or bubbletea loses the terminal")
 	}
 }
+
+// The AI tool session needs the terminal file itself (#221).
+func TestSyncWriterFile(t *testing.T) {
+	if got := NewSyncWriter(os.Stdout).File(); got != os.Stdout {
+		t.Fatal("File() must return the wrapped *os.File")
+	}
+	if got := NewSyncWriter(&slowWriter{}).File(); got != nil {
+		t.Fatal("File() must be nil for a writer that is not a file")
+	}
+}

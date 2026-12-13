@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
 func gzipChunk(t *testing.T, data []byte) []byte {
@@ -213,16 +213,22 @@ func TestHostileStatusLineNotStored(t *testing.T) {
 func graphqlOfSize(t *testing.T, size int, gz bool) Client {
 	t.Helper()
 	doc := []byte(`{"data":{}}`)
-	body := append(append([]byte{}, doc...), bytes.Repeat([]byte(" "), size-len(doc))...)
-	wire := body
-	if gz {
-		wire = gzipChunk(t, body)
-	}
+	pad := bytes.Repeat([]byte(" "), 1<<20)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		var out io.Writer = w
 		if gz {
 			w.Header().Set("Content-Encoding", "gzip")
+			zw, _ := gzip.NewWriterLevel(w, gzip.BestSpeed)
+			defer func() { _ = zw.Close() }()
+			out = zw
 		}
-		_, _ = w.Write(wire)
+		// Streamed in 1 MiB pieces: no 16 MiB body is held on the server side.
+		_, _ = out.Write(doc)
+		for left := size - len(doc); left > 0; left -= len(pad) {
+			if _, err := out.Write(pad[:min(left, len(pad))]); err != nil {
+				return
+			}
+		}
 	}))
 	t.Cleanup(srv.Close)
 	c, err := New(srv.URL, "tok", WithHTTPClient(srv.Client()))

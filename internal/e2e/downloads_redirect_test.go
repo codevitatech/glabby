@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"net/http"
 	"strconv"
 	"strings"
 	"testing"
@@ -45,13 +46,40 @@ func TestDownloadRedirectsToStorageWithoutTheToken(t *testing.T) {
 	}
 }
 
+func TestStorageRedirectBackToGitLab(t *testing.T) {
+	t.Parallel()
+	rw := newRedirectWorld(t, func(rw *redirectWorld) responder {
+		return redirectTo("trace", 302, rw.otherTLS.url()+"/storage/x")
+	})
+	rw.otherTLS.script = func(_ string, w http.ResponseWriter, r *http.Request, _ []byte) bool {
+		if r.URL.Path != "/storage/x" {
+			return false
+		}
+		w.Header().Set("Location", rw.gl.url()+"/storage/back")
+		w.WriteHeader(http.StatusFound)
+		return true
+	}
+	s := rw.start()
+	s.mustSeeUI(8 * time.Second)
+	s.drive([]string{"?#1428", "\r", "?compile", "\r"})
+	s.mustSee("STORAGE-OK", 6*time.Second)
+	if n := rw.gl.count("other:GET /storage/back"); n != 1 {
+		t.Fatalf("GitLab saw %d storage return requests; want one", n)
+	}
+	if bad := rw.leaks("other port"); len(bad) != 0 {
+		t.Fatalf("token leaked to storage: %v", bad)
+	}
+	cleanScreen(t, s, false)
+	s.quit()
+}
+
 func checkStorageRedirect(t *testing.T, rw *redirectWorld, fk fileKind, kind string) {
 	t.Helper()
 	var s *session
 	var mark int
 	if fk.list == nil {
 		s = rw.start()
-		s.mustSee("glabby", 8*time.Second)
+		s.mustSeeUI(8 * time.Second)
 		s.drive(fk.keys)
 	} else {
 		s, mark = fk.begin(rw.world)

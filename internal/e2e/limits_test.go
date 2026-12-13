@@ -83,11 +83,12 @@ func TestResponseLimitsRejectWhatTheyCap(t *testing.T) {
 			}))
 			w := newWorld(t, gl)
 			s := w.start()
-			s.mustSee("glabby", startupWithin)
-			s.waitQuiet(500*time.Millisecond, 3*time.Second)
+			s.mustSeeUI(startupWithin)
 			waitCount(t, gl, "gql:pipelines")
-			if got := s.waitText("#1428", 1500*time.Millisecond); got != c.ok {
-				t.Fatalf("pipelines shown=%v, want %v", got, c.ok)
+			if c.ok {
+				s.mustSee("#1428", 2*time.Second)
+			} else {
+				s.mustSee("could not load pipelines", 2*time.Second)
 			}
 			cleanScreen(t, s, false)
 			s.quit()
@@ -102,9 +103,10 @@ func TestResponseLimitsRejectWhatTheyCap(t *testing.T) {
 			w := newWorld(t, gl)
 			s := w.start()
 			s.mustSee("shop-api", startupWithin)
-			// a refused check disables the actions and says so
-			if got := s.waitText("could not read token scopes", 1500*time.Millisecond); got == c.ok {
-				t.Fatalf("scopes refused=%v, want %v\n%s", got, !c.ok, tail(s.text(), 400))
+			if c.ok {
+				s.mustSee("#1428", 2*time.Second)
+			} else {
+				s.mustSee("could not read token scopes; actions disabled", 2*time.Second)
 			}
 			cleanScreen(t, s, false)
 			s.quit()

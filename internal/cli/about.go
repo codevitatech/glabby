@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/auth"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/auth"
 )
 
 // The closed sets the about screen shows; nothing else reaches ui.Deps.

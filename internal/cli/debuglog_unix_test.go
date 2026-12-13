@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
 )
 
 func TestDebugLoggerRefusesFIFO(t *testing.T) {

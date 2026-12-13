@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -102,7 +103,7 @@ func checkOrigin(t *testing.T, rawURL, project string) {
 	url := strings.NewReplacer("HOST", w.gl.addr(), "MARKER", marker).Replace(rawURL)
 	gitRepo(t, w, originURL(url))
 	s := w.start()
-	s.mustSee("glabby", 8*time.Second)
+	s.mustSeeUI(8 * time.Second)
 	if project != "" {
 		s.mustSee("shop-api", 4*time.Second)
 		s.mustSee("#1428", 6*time.Second)
@@ -128,6 +129,60 @@ func checkOrigin(t *testing.T, rawURL, project string) {
 			t.Fatalf("the password was written to %s", p)
 		}
 	}
+}
+
+func TestCloseKillsProcessGroup(t *testing.T) {
+	t.Parallel()
+	w, _ := repoWorld(t, func(w *world, _ string) string {
+		return originURL("https://" + w.gl.addr() + "/acme/shop/shop-api.git")
+	})
+	bin := t.TempDir()
+	pidFile := filepath.Join(t.TempDir(), "git.pid")
+	wrapper := "#!/bin/sh\ntrap '' HUP\nprintf '%s\\n' \"$$\" > " + pidFile + "\nexec /bin/sleep 30\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(wrapper), 0o700); err != nil { //nolint:gosec // test helper
+		t.Fatal(err)
+	}
+	w.extraEnv = []string{"PATH=" + bin + ":/usr/bin:/bin"}
+	s := w.start()
+
+	deadline := time.Now().Add(5 * time.Second)
+	var pid int
+	for time.Now().Before(deadline) {
+		if b, err := os.ReadFile(pidFile); err == nil {
+			pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+			if pid > 0 {
+				break
+			}
+		}
+		time.Sleep(pollEvery)
+	}
+	if pid == 0 {
+		t.Fatal("git child did not start")
+	}
+	if !processRunning(pid) || s.exited() {
+		t.Fatal("git child or app ended before cleanup")
+	}
+	s.close()
+	deadline = time.Now().Add(2 * time.Second)
+	for processRunning(pid) && time.Now().Before(deadline) {
+		time.Sleep(pollEvery)
+	}
+	if processRunning(pid) {
+		t.Fatalf("git child %d survived session cleanup", pid)
+	}
+}
+
+func processRunning(pid int) bool {
+	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return false
+	}
+	i := strings.LastIndexByte(string(b), ')')
+	if i < 0 {
+		return false
+	}
+	fields := strings.Fields(string(b[i+1:]))
+	return len(fields) > 0 && fields[0] != "Z"
 }
 
 // TestHostileGitConfigRunsNothing points every hook of git that runs a program

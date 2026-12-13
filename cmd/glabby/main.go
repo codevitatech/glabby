@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/cli"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/cli"
 )
 
 // newRoot builds the command tree on the getenv that took the credentials out
@@ -21,7 +21,10 @@ func newRoot(getenv func(string) string, opts ...cli.Option) *cobra.Command {
 func main() {
 	root := newRoot(app.TakeSecretEnv())
 	if err := root.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", cli.SafeErrorText(err))
-		os.Exit(1)
+		code, quiet := cli.ExitStatus(err)
+		if !quiet {
+			fmt.Fprintln(os.Stderr, "error:", cli.SafeErrorText(err))
+		}
+		os.Exit(code)
 	}
 }

@@ -6,8 +6,8 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
 )
 
 // Keyring is the subset of an OS keyring the resolver needs.

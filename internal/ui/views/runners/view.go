@@ -5,6 +5,7 @@ package runners
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,17 +13,17 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/chip"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/modal"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/chip"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/modal"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 const (
@@ -35,7 +36,7 @@ const (
 	lastIcons     = 8                      // status icons in "last jobs"
 	debounce      = 300 * time.Millisecond // selection settles before jobs are fetched
 	minDetailW    = 5                      // narrower than this the detail box is skipped
-	// chrome: filter line, header, instance line, blank line and the 5-line detail box.
+	// chrome: filter, header, instance hint, blank line and the 5-line detail box.
 	chromeLines = 9
 	colGap      = 1
 )
@@ -91,6 +92,20 @@ type countMsg struct {
 	Err     error
 }
 
+// instancePageMsg carries one on-demand instance runner page.
+type instancePageMsg struct {
+	Project string
+	Page    model.Page[model.Runner]
+	Err     error
+	PageNo  int
+}
+
+type runnerListEntry struct {
+	runner  model.Runner
+	heading bool
+	more    bool
+}
+
 // jobsEntry is the per-runner job cache; at is when the answer arrived.
 type jobsEntry struct {
 	jobs    []model.ProjectJob
@@ -125,12 +140,18 @@ type View struct {
 	height  int
 	pending modal.Pending
 
-	instanceShown bool
-	instanceN     int
-	instanceKnown bool
-	instanceBusy  bool
-	instanceAt    time.Time
-	instanceErr   error
+	instanceShown    bool
+	instanceN        int
+	instanceKnown    bool
+	instanceBusy     bool
+	instanceAt       time.Time
+	instanceErr      error
+	instanceCountErr error
+	instanceItems    []model.Runner
+	instanceNext     string
+	instanceTotal    int
+	instancePage     int
+	instanceListed   bool
 }
 
 func newView(d ui.Deps, now func() time.Time) *View {
@@ -162,12 +183,20 @@ func (v *View) Hints() []ui.Hint {
 	if v.search.Active() {
 		return []ui.Hint{{Key: "enter", Label: "apply"}, {Key: "esc", Label: "clear"}}
 	}
+	instanceHint := "instance"
+	if v.instanceShown {
+		instanceHint = "hide instance"
+	}
+	pHint := "pause/resume"
+	if v.selectedInstance() {
+		pHint = "pause: admin only"
+	}
 	return []ui.Hint{
 		{Key: "j/k", Label: "move"},
 		{Key: "/", Label: "search"},
 		{Key: "enter", Label: "jobs"},
-		{Key: "p", Label: "pause/resume", Disabled: !v.deps.CanWrite},
-		{Key: "i", Label: "instance"},
+		{Key: "p", Label: pHint, Disabled: !v.deps.CanWrite || v.selectedInstance()},
+		{Key: "i", Label: instanceHint},
 	}
 }
 
@@ -194,12 +223,16 @@ func (v *View) Subscriptions() []poller.Job {
 
 func (v *View) visible() []model.Runner {
 	query := v.search.Query()
+	items := append([]model.Runner(nil), v.items...)
+	if v.instanceShown {
+		items = append(items, v.instanceItems...)
+	}
 	if query == "" {
-		return v.items
+		return items
 	}
 	q := strings.ToLower(query)
 	var out []model.Runner
-	for _, r := range v.items {
+	for _, r := range items {
 		hay := strings.ToLower(fmt.Sprintf("%d %s %s %s", r.ID, r.Description, r.Type, strings.Join(r.Tags, " ")))
 		if strings.Contains(hay, q) {
 			out = append(out, r)
@@ -208,8 +241,21 @@ func (v *View) visible() []model.Runner {
 	return out
 }
 
+func (v *View) selectedInstance() bool {
+	r, ok := v.selected()
+	return ok && r.Type == "instance_type"
+}
+
 func (v *View) clamp() {
-	v.cur.Clamp(len(v.visible()))
+	v.cur.Clamp(v.selectableCount())
+}
+
+func (v *View) selectableCount() int {
+	n := len(v.visible())
+	if v.instanceShown && v.instanceNext != "" {
+		n++
+	}
+	return n
 }
 
 func (v *View) selected() (model.Runner, bool) {
@@ -234,10 +280,9 @@ func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
 			v.cache[m.RunnerID] = &jobsEntry{jobs: m.Jobs, err: m.Err, at: v.now()}
 		}
 	case countMsg:
-		if m.Project == v.deps.Project {
-			v.instanceBusy = false
-			v.instanceN, v.instanceKnown, v.instanceErr = m.N, m.Err == nil, m.Err
-		}
+		v.onCount(m)
+	case instancePageMsg:
+		v.onInstancePage(m)
 	case poller.ErrMsg:
 		if m.Key == v.key() {
 			v.err = m.Err
@@ -250,6 +295,37 @@ func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
 		return v, v.onKey(m)
 	}
 	return v, nil
+}
+
+func (v *View) onCount(m countMsg) {
+	if m.Project != v.deps.Project {
+		return
+	}
+	v.instanceN, v.instanceKnown = m.N, m.Err == nil
+	v.instanceCountErr = m.Err
+}
+
+func (v *View) onInstancePage(m instancePageMsg) {
+	if m.Project != v.deps.Project {
+		return
+	}
+	v.instanceBusy = false
+	v.instanceAt = v.now()
+	if m.Err != nil {
+		v.instanceErr = m.Err
+		return
+	}
+	v.instanceErr = nil
+	v.instanceTotal = m.Page.Total
+	v.instanceNext = m.Page.Next
+	v.instancePage = m.PageNo
+	v.instanceListed = true
+	if m.PageNo == 1 {
+		v.instanceItems = append([]model.Runner(nil), m.Page.Items...)
+	} else {
+		v.instanceItems = append(v.instanceItems, m.Page.Items...)
+	}
+	v.clamp()
 }
 
 func (v *View) onKey(m tea.KeyMsg) tea.Cmd {
@@ -327,12 +403,15 @@ func (v *View) fetchJobs(id int) tea.Cmd {
 
 // startPause asks to pause or resume the selected runner.
 func (v *View) startPause() tea.Cmd {
-	if !v.deps.CanWrite {
-		return ui.ReadOnlyToast()
-	}
 	r, ok := v.selected()
 	if !ok {
 		return nil
+	}
+	if r.Type == "instance_type" {
+		return nil
+	}
+	if !v.deps.CanWrite {
+		return ui.ReadOnlyToast()
 	}
 	verb, done := "Pause", "paused"
 	if r.Paused {
@@ -347,11 +426,15 @@ func (v *View) startPause() tea.Cmd {
 	return nil
 }
 
-// toggleInstance shows or hides the instance runner count; the count is
-// fetched once, the first time it is shown.
+// toggleInstance shows or hides the instance runner section; page 1 is read
+// once, the first time it is shown.
 func (v *View) toggleInstance() tea.Cmd {
 	v.instanceShown = !v.instanceShown
-	if !v.instanceShown || v.instanceKnown || (v.instanceBusy && v.now().Sub(v.instanceAt) < fetchTimeout) {
+	if !v.instanceShown {
+		v.clamp()
+		return nil
+	}
+	if v.instanceListed || (v.instanceBusy && v.now().Sub(v.instanceAt) < fetchTimeout) {
 		return nil
 	}
 	counter, ok := v.deps.Client.(gitlab.InstanceRunnerCounter)
@@ -361,12 +444,19 @@ func (v *View) toggleInstance() tea.Cmd {
 	}
 	v.instanceBusy, v.instanceErr, v.instanceAt = true, nil, v.now()
 	project := v.deps.Project
-	return func() tea.Msg {
+	countCmd := func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
 		defer cancel()
 		n, err := counter.CountInstanceRunners(ctx, project)
 		return countMsg{Project: project, N: n, Err: err}
 	}
+	listCmd := func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+		defer cancel()
+		page, err := v.deps.Client.ListInstanceRunners(ctx, project, 1)
+		return instancePageMsg{Project: project, Page: page, Err: err, PageNo: 1}
+	}
+	return tea.Batch(countCmd, listCmd)
 }
 
 func (v *View) openJobs() tea.Cmd {
@@ -378,8 +468,60 @@ func (v *View) openJobs() tea.Cmd {
 	return func() tea.Msg { return ui.PushMsg{View: nv} }
 }
 
+func (v *View) nextInstancePage() tea.Cmd {
+	if v.instanceNext == "" {
+		return nil
+	}
+	visible := v.visible()
+	lastInstance := len(visible) - 1
+	moreRow := len(visible)
+	onMoreRow := v.instanceShown && v.cur.Sel == moreRow
+	onLastInstance := v.cur.Sel == lastInstance && v.selectedInstance()
+	if !onMoreRow && !onLastInstance {
+		return nil
+	}
+	pageNo, err := strconv.Atoi(v.instanceNext)
+	if err != nil {
+		return nil
+	}
+	v.instanceBusy, v.instanceAt = true, v.now()
+	project := v.deps.Project
+	client := v.deps.Client
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+		defer cancel()
+		page, err := client.ListInstanceRunners(ctx, project, pageNo)
+		return instancePageMsg{Project: project, Page: page, Err: err, PageNo: pageNo}
+	}
+}
+
+func (v *View) refreshInstance() tea.Cmd {
+	if !v.instanceShown {
+		return nil
+	}
+	project := v.deps.Project
+	counter, ok := v.deps.Client.(gitlab.InstanceRunnerCounter)
+	countCmd := func() tea.Msg { return ui.RefreshMsg{} }
+	if ok {
+		countCmd = func() tea.Msg {
+			ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+			defer cancel()
+			n, err := counter.CountInstanceRunners(ctx, project)
+			return countMsg{Project: project, N: n, Err: err}
+		}
+	}
+	client := v.deps.Client
+	listCmd := func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+		defer cancel()
+		page, err := client.ListInstanceRunners(ctx, project, 1)
+		return instancePageMsg{Project: project, Page: page, Err: err, PageNo: 1}
+	}
+	return tea.Batch(func() tea.Msg { return ui.RefreshMsg{} }, countCmd, listCmd)
+}
+
 func (v *View) listKey(m tea.KeyMsg) tea.Cmd {
-	if v.cur.Move(m.String(), len(v.visible()), 0) {
+	if v.cur.Move(m.String(), v.selectableCount(), 0) {
 		return v.scheduleJobs()
 	}
 	switch m.String() {
@@ -392,6 +534,10 @@ func (v *View) listKey(m tea.KeyMsg) tea.Cmd {
 		return v.startPause()
 	case "i":
 		return v.toggleInstance()
+	case "]":
+		return v.nextInstancePage()
+	case "r":
+		return v.refreshInstance()
 	case "esc":
 		v.search.Set("")
 		v.clamp()
@@ -404,9 +550,9 @@ func (v *View) searchKey(m tea.KeyMsg) tea.Cmd {
 	case listview.Cleared, listview.Edited:
 		v.cur.Sel = 0
 	case listview.Down:
-		v.cur.Move("j", len(v.visible()), 0)
+		v.cur.Move("j", v.selectableCount(), 0)
 	case listview.Up:
-		v.cur.Move("k", len(v.visible()), 0)
+		v.cur.Move("k", v.selectableCount(), 0)
 	}
 	return v.scheduleJobs()
 }
@@ -425,44 +571,156 @@ func (v *View) filterLine(width int) string {
 }
 
 func (v *View) instanceLine(width int) string {
-	host := v.deps.Context.Host
+	host := v.deps.Context.HostLabel()
 	if host == "" {
 		host = "instance"
 	}
-	text := "instance runners: hidden · i counts them"
-	switch {
-	case v.instanceErr != nil:
-		text = "instance runners: could not count: " + ui.ErrText(v.instanceErr)
-	case v.instanceShown && v.instanceBusy:
-		text = fmt.Sprintf("instance runners (%s shared): counting…", host)
-	case v.instanceShown && v.instanceKnown:
-		text = fmt.Sprintf("instance runners (%s shared): %d online · i hides count", host, v.instanceN)
+	if v.instanceErr != nil {
+		text := "⚠ could not list instance runners: " + ui.ErrText(v.instanceErr)
+		return theme.Warn.Render(ansi.Truncate(text, width, "…"))
 	}
-	return theme.Dim.Render(ansi.Truncate(text, width, "…"))
+	if !v.instanceShown {
+		return theme.Dim.Render(ansi.Truncate("instance runners: hidden · i counts them", width, "…"))
+	}
+	if v.instanceBusy && len(v.instanceItems) == 0 {
+		text := fmt.Sprintf("instance runners · %s · counting…", host)
+		return theme.Info.Render(ansi.Truncate(text, width, "…"))
+	}
+	if v.search.Query() != "" {
+		return v.filteredInstanceLine(host, width)
+	}
+	return v.unfilteredInstanceLine(host, width)
+}
+
+func (v *View) filteredInstanceLine(host string, width int) string {
+	matching := v.instanceVisible()
+	online := 0
+	for _, r := range matching {
+		if r.Status == "online" {
+			online++
+		}
+	}
+	text := fmt.Sprintf("instance runners · %s · %d online of %d", host, online, len(matching))
+	return theme.Info.Render(ansi.Truncate(text, width, "…"))
+}
+
+func (v *View) unfilteredInstanceLine(host string, width int) string {
+	if !v.instanceKnown {
+		if v.instanceCountErr != nil {
+			text := fmt.Sprintf("instance runners · %s · online count unavailable of %d", host, v.instanceTotal)
+			return theme.Warn.Render(ansi.Truncate(text, width, "…"))
+		}
+		text := fmt.Sprintf("instance runners · %s · counting online of %d", host, v.instanceTotal)
+		return theme.Info.Render(ansi.Truncate(text, width, "…"))
+	}
+	text := fmt.Sprintf("instance runners · %s · %d online of %d", host, v.instanceN, v.instanceTotal)
+	return theme.Info.Render(ansi.Truncate(text, width, "…"))
+}
+
+func (v *View) instanceVisible() []model.Runner {
+	query := v.search.Query()
+	if query == "" {
+		return v.instanceItems
+	}
+	q := strings.ToLower(query)
+	var out []model.Runner
+	for _, r := range v.instanceItems {
+		hay := strings.ToLower(fmt.Sprintf("%d %s %s %s", r.ID, r.Description, r.Type, strings.Join(r.Tags, " ")))
+		if strings.Contains(hay, q) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (v *View) projectVisible() []model.Runner {
+	query := v.search.Query()
+	if query == "" {
+		return v.items
+	}
+	q := strings.ToLower(query)
+	var out []model.Runner
+	for _, r := range v.items {
+		hay := strings.ToLower(fmt.Sprintf("%d %s %s %s", r.ID, r.Description, r.Type, strings.Join(r.Tags, " ")))
+		if strings.Contains(hay, q) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (v *View) listEntries(projectVis, instanceVis []model.Runner) []runnerListEntry {
+	entries := make([]runnerListEntry, 0, len(projectVis)+len(instanceVis)+2)
+	for _, r := range projectVis {
+		entries = append(entries, runnerListEntry{runner: r})
+	}
+	if v.instanceShown {
+		entries = append(entries, runnerListEntry{heading: true})
+		for _, r := range instanceVis {
+			entries = append(entries, runnerListEntry{runner: r})
+		}
+		if v.instanceNext != "" {
+			entries = append(entries, runnerListEntry{more: true})
+		}
+	}
+	return entries
+}
+
+func (v *View) listEntry(entry runnerListEntry, selected bool, width int, layout table.Layout, newest []int) string {
+	switch {
+	case entry.heading:
+		return v.instanceLine(width)
+	case entry.more:
+		remaining := max(v.instanceTotal-len(v.instanceItems), 0)
+		bg, marker := listview.RowStyle(selected)
+		return bg(theme.Accent).Render(marker) +
+			bg(theme.Dim).Render(fmt.Sprintf("… %d more · ] next page (100 per page)", remaining))
+	}
+	return v.row(entry.runner, selected, layout, newest)
+}
+
+func (v *View) listBody(width, rows int, layout table.Layout, projectVis, instanceVis []model.Runner, newest []int) []string {
+	entries := v.listEntries(projectVis, instanceVis)
+	selected := v.cur.Sel
+	if v.instanceShown && v.cur.Sel >= len(projectVis) {
+		selected++
+	}
+	total := len(v.items)
+	if v.instanceShown {
+		total += len(v.instanceItems)
+	}
+	return listview.Body(listview.Spec{
+		Loaded: v.loaded, Err: v.err, ErrText: ui.ErrText, What: "runners",
+		Empty:   "no project or group runners for " + v.deps.Project,
+		NoMatch: "no runners match " + v.search.Query(),
+		Total:   total, Rows: rows, Sel: selected, N: len(entries),
+		Row: func(i int, sel bool) string {
+			return v.listEntry(entries[i], sel, width, layout, newest)
+		},
+	}, width)
 }
 
 // View renders the list, the instance line and the detail box.
 func (v *View) View(width, height int) string {
-	vis := v.visible()
+	projectVis := v.projectVisible()
+	instanceVis := v.instanceVisible()
 	showBox := height >= chromeLines+1 && width >= minDetailW
-	rows := max(height-3, 0)
+	rows := max(height-2, 0)
 	if showBox {
-		rows = height - chromeLines
+		rows = height - (chromeLines - 1)
+	}
+	if !v.instanceShown {
+		rows--
 	}
 	cols := columns()
 	layout := table.Compute(cols, max(width-listview.MarkerWidth, 0), colGap)
 	lines := []string{v.filterLine(width), listview.Header(layout, cols, width)}
 
 	newest := newestVersion(v.items)
-	body := listview.Body(listview.Spec{
-		Loaded: v.loaded, Err: v.err, ErrText: ui.ErrText, What: "runners",
-		Empty:   "no project or group runners for " + v.deps.Project,
-		NoMatch: "no runners match " + v.search.Query(),
-		Total:   len(v.items), Rows: rows, Sel: v.cur.Sel, N: len(vis),
-		Row: func(i int, sel bool) string { return v.row(vis[i], sel, layout, newest) },
-	}, width)
-	lines = append(lines, body...)
-	lines = append(lines, v.instanceLine(width))
+	lines = append(lines, v.listBody(width, rows, layout, projectVis, instanceVis, newest)...)
+	if !v.instanceShown {
+		lines = append(lines, v.instanceLine(width))
+	}
 	if showBox {
 		lines = append(lines, "")
 		lines = append(lines, v.detail(width)...)
@@ -515,9 +773,12 @@ func (v *View) detail(width int) []string {
 		if r.Paused {
 			verb = "resume"
 		}
-		if v.deps.CanWrite {
+		switch {
+		case v.selectedInstance():
+			hint = theme.Dim.Render("p " + verb + ": admin only")
+		case v.deps.CanWrite:
 			hint = theme.Key.Render("p") + " " + verb
-		} else {
+		default:
 			hint = theme.Dim.Render("p " + verb)
 		}
 		l1 = v.runningLine(r)

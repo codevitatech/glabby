@@ -4,14 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 )
 
 const dayLayout = "2006-01-02"
@@ -54,28 +53,21 @@ const maxCelebratedFile = 4 << 10
 // silence, not repetition.
 func NewCelebrated(path string) *Celebrated {
 	c := &Celebrated{path: path}
-	fi, err := os.Lstat(path) //nolint:gosec // the app's own state file
+	data, err := fsutil.ReadOwnFile(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return c
-	case err != nil || !fi.Mode().IsRegular():
-		c.unreadable = true
+	case errors.Is(err, fsutil.ErrTooLarge):
+		c.repair = true
 		return c
-	}
-	f, err := os.Open(path) //nolint:gosec // the app's own state file
-	if err != nil {
-		c.unreadable = true
-		return c
-	}
-	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(io.LimitReader(f, maxCelebratedFile))
-	if err != nil {
+	case err != nil:
 		c.unreadable = true
 		return c
 	}
 	var cf celebratedFile
-	if json.Unmarshal(data, &cf) != nil || cf.Day == "" {
+	if len(data) > maxCelebratedFile || json.Unmarshal(data, &cf) != nil || cf.Day == "" {
 		c.repair = true
+		return c
 	}
 	c.day = cf.Day
 	return c

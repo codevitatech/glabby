@@ -18,7 +18,7 @@ func expCfg(t *testing.T, body string) string {
 
 func TestExperimentalFlagUnknownErrors(t *testing.T) {
 	_, _, err := resolveExperiments([]string{"celebrate", "bogus\x1b[31m"}, expCfg(t, ""))
-	if err == nil || !strings.Contains(err.Error(), "bogus") || !strings.Contains(err.Error(), "(known: celebrate)") || strings.Contains(err.Error(), "\x1b") {
+	if err == nil || !strings.Contains(err.Error(), "bogus") || !strings.Contains(err.Error(), "(known: ai-handoff, celebrate, failure-prompt)") || strings.Contains(err.Error(), "\x1b") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -72,14 +72,12 @@ func TestExperimentalReadWithABrokenContext(t *testing.T) {
 	}
 }
 
-// failure-prompt was listed before it was built: an old config keeps working,
-// with a warning, and the flag is refused.
-func TestExperimentalRemovedName(t *testing.T) {
+func TestExperimentalFailurePromptIsKnown(t *testing.T) {
 	on, warn, err := resolveExperiments([]string{"celebrate"}, expCfg(t, "experimental: [failure-prompt]\n"))
-	if err != nil || len(on) != 1 || !on["celebrate"] || !strings.Contains(warn, "failure-prompt") {
+	if err != nil || warn != "" || len(on) != 2 || !on["celebrate"] || !on["failure-prompt"] {
 		t.Fatalf("on=%v warn=%q err=%v", on, warn, err)
 	}
-	if _, _, err := resolveExperiments([]string{"failure-prompt"}, expCfg(t, "")); err == nil {
-		t.Fatal("the flag accepts failure-prompt")
+	if on, _, err := resolveExperiments([]string{"failure-prompt"}, expCfg(t, "")); err != nil || !on["failure-prompt"] {
+		t.Fatalf("on=%v err=%v", on, err)
 	}
 }

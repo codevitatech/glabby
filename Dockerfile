@@ -10,7 +10,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath \
-    -ldflags "-s -w -X gitlab.com/yagizkambak/glabby/internal/app.Version=${VERSION}" \
+    -ldflags "-s -w -X gitlab.com/codevita-solutions/glabby/internal/app.Version=${VERSION}" \
     -o /out/glabby ./cmd/glabby
 
 FROM ${DOCKER_PROXY}/library/alpine:3.22

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 const pipelinesQuery = `query($p: ID!, $n: Int, $ref: String, $st: PipelineStatusEnum, $src: String, $u: String, $after: String) {
@@ -92,15 +92,16 @@ func (c *client) ListPipelines(ctx context.Context, project string, opt ListPipe
 }
 
 func (*client) toPipeline(nd pipelineNode) model.Pipeline {
+	fullSHA := hexSHA(nd.SHA)
 	p := model.Pipeline{
-		ID:     gidNumber(nd.ID),
-		Status: toStatus(nd.Status),
-		Ref:    textsafe.Ident(nd.Ref),
-		SHA:    nd.SHA,
-		Source: enumText(nd.Source),
+		ID:      gidNumber(nd.ID),
+		Status:  toStatus(nd.Status),
+		Ref:     textsafe.Ident(nd.Ref),
+		SHA:     shortSHA(fullSHA),
+		FullSHA: fullSHA,
+		Source:  enumText(nd.Source),
 	}
 	p.IID, _ = strconv.Atoi(nd.IID)
-	p.SHA = shortSHA(p.SHA)
 	if nd.Duration != nil {
 		p.Duration = time.Duration(*nd.Duration) * time.Second
 	}

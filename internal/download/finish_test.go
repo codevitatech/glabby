@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 const planned = "shop-api-package-7"

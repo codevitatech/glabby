@@ -7,7 +7,7 @@ Only the latest release gets security fixes.
 ## Report a vulnerability
 
 Please do not open a public issue. Open a **confidential issue** on
-<https://gitlab.com/yagizkambak/glabby/-/issues/new> (tick "This issue is
+<https://gitlab.com/codevita-solutions/glabby/-/issues/new> (tick "This issue is
 confidential"). Include the version (`glabby version`), what you did, what
 happened and, if you have one, a minimal reproduction. Remove tokens, host
 names and project names first.

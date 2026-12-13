@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 func sumOf(s string) string {

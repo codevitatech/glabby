@@ -17,7 +17,17 @@ const openTimeout = 2 * time.Second
 // waiting for a writer), checks the type of the open descriptor and then
 // clears O_NONBLOCK, which the reads do not want.
 func openRegular(path string) (*os.File, error) {
-	f, err := openRetrying(path, openTimeout, openNonblock)
+	return openChecked(path, openNonblock)
+}
+
+// openOwn is openRegular with O_NOFOLLOW: a symlink swapped in after Lstat
+// fails the open and is reported as ErrNotRegular.
+func openOwn(path string) (*os.File, error) {
+	return openChecked(path, openNoFollow)
+}
+
+func openChecked(path string, open func(string) (*os.File, error)) (*os.File, error) {
+	f, err := openRetrying(path, openTimeout, open)
 	if err != nil {
 		return nil, err
 	}
@@ -33,6 +43,14 @@ func openRegular(path string) (*os.File, error) {
 
 func openNonblock(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_RDONLY|unix.O_NONBLOCK|unix.O_CLOEXEC|unix.O_NOCTTY, 0)
+}
+
+func openNoFollow(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NONBLOCK|unix.O_CLOEXEC|unix.O_NOCTTY|unix.O_NOFOLLOW, 0)
+	if errors.Is(err, unix.ELOOP) || errors.Is(err, unix.EMLINK) {
+		return nil, ErrNotRegular
+	}
+	return f, err
 }
 
 // clearNonblock clears O_NONBLOCK on f's descriptor. It goes through

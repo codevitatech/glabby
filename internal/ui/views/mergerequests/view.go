@@ -12,21 +12,21 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/chip"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/form"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/modal"
-	stagestrip "gitlab.com/yagizkambak/glabby/internal/ui/components/stages"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/pipeline"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/chip"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/form"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/modal"
+	stagestrip "gitlab.com/codevita-solutions/glabby/internal/ui/components/stages"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/pipeline"
 )
 
 const (
@@ -101,6 +101,7 @@ type View struct {
 	more   bool
 	loaded bool
 	err    error
+	goodAt time.Time // last good page
 	cur    listview.Cursor
 	width  int
 	height int
@@ -413,7 +414,7 @@ func (v *View) onLoaded(m LoadedMsg) {
 	if mr, ok := v.selected(); ok {
 		selIID = mr.IID
 	}
-	v.items, v.more, v.loaded, v.err = m.Items, m.More, true, nil
+	v.items, v.more, v.loaded, v.err, v.goodAt = m.Items, m.More, true, nil, v.now()
 	// an override stays until the server's answer agrees with it (servers
 	// without approvedBy never say, so the override must survive polls)
 	for _, it := range m.Items {
@@ -724,7 +725,11 @@ func (v *View) stateWord() string {
 func (v *View) statusLine(width int) string {
 	switch {
 	case v.err != nil && v.loaded:
-		return theme.Warn.Render(ansi.Truncate("⚠ "+ui.ErrText(v.err), width, "…"))
+		age := v.ago(v.goodAt)
+		if age == "now" {
+			age = "<1m"
+		}
+		return theme.Warn.Render(ansi.Truncate("⚠ "+ui.ErrText(v.err)+" · rows from "+age+" ago · retrying", width, "…"))
 	case v.more:
 		return theme.Dim.Render(ansi.Truncate(fmt.Sprintf("showing the latest %d of more merge requests", len(v.items)), width, "…"))
 	}

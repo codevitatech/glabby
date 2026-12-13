@@ -11,10 +11,10 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/auth"
-	"gitlab.com/yagizkambak/glabby/internal/cli"
-	"gitlab.com/yagizkambak/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/auth"
+	"gitlab.com/codevita-solutions/glabby/internal/cli"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
 )
 
 type fakeKeyring struct{ m map[string]string }

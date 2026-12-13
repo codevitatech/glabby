@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // runnersFixtureServer serves body for the runners query. Introspection
@@ -266,6 +266,38 @@ func TestCountInstanceRunners(t *testing.T) {
 		!strings.Contains(instanceQuery, "status=online") ||
 		!strings.Contains(instanceQuery, "per_page=1") {
 		t.Fatalf("unexpected instance query: %q", instanceQuery)
+	}
+}
+
+func TestListInstanceRunnersPage(t *testing.T) {
+	var gotPath, gotQuery string
+	c := traceClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotQuery = r.URL.RawQuery
+		w.Header().Set("X-Total", "205")
+		w.Header().Set("X-Next-Page", "2")
+		_, _ = w.Write([]byte(`[{"id":7,"description":"instance-7","paused":false,"status":"online","runner_type":"instance_type","tag_list":["docker"],"version":"19.0.1","platform":"linux","architecture":"amd64","contacted_at":"2026-12-10T10:00:00Z"}]`))
+	})
+
+	page, err := c.ListInstanceRunners(context.Background(), testProject, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotPath != "/api/v4/projects/acme/shop/shop-api/runners" {
+		t.Fatalf("path %q", gotPath)
+	}
+	if !strings.Contains(gotQuery, "type=instance_type") ||
+		!strings.Contains(gotQuery, "per_page=100") ||
+		!strings.Contains(gotQuery, "page=1") {
+		t.Fatalf("query %q", gotQuery)
+	}
+	if page.Total != 205 || page.Next != "2" || len(page.Items) != 1 {
+		t.Fatalf("page = %+v", page)
+	}
+	r := page.Items[0]
+	if r.ID != 7 || r.Description != "instance-7" || r.Type != "instance_type" ||
+		r.Status != "online" || r.Platform != "linux/amd64" || r.Tags[0] != "docker" {
+		t.Fatalf("runner = %+v", r)
 	}
 }
 

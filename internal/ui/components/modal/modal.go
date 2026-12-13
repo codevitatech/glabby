@@ -5,8 +5,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/internal/frame"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/internal/frame"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 const maxModalWidth = 68

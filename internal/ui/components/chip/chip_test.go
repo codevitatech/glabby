@@ -6,8 +6,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/chip"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/chip"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 func TestScope(t *testing.T) {

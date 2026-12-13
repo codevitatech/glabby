@@ -4,11 +4,10 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 )
 
 // idFile lives in the state directory, not in config.yaml: configs are often
@@ -43,15 +42,14 @@ func installID(dir string, renew bool) (string, error) {
 	return id, nil
 }
 
-// readID accepts a regular file holding one UUIDv4.
+// readID accepts an app-owned regular file holding one UUIDv4.
 func readID(path string) (string, bool) {
-	fi, err := os.Lstat(path)
-	if err != nil || !fi.Mode().IsRegular() || fi.Size() > 64 {
+	raw, err := fsutil.ReadOwnFile(path)
+	if err != nil {
 		return "", false
 	}
-	raw, err := os.ReadFile(path)
 	id := strings.TrimSpace(string(raw))
-	return id, err == nil && uuidPattern.MatchString(id)
+	return id, uuidPattern.MatchString(id)
 }
 
 // NewInstallID returns a random UUIDv4. It is derived from nothing about the

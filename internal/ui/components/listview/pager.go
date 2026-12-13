@@ -3,7 +3,7 @@ package listview
 import (
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // Pager is the state of a one-shot, paged list: the rows loaded so far, the
@@ -65,7 +65,7 @@ func (p *Pager[T]) Apply(seq int, page model.Page[T], err error, now time.Time) 
 		p.Err, p.paging = err, false
 		return true
 	}
-	if p.paging {
+	if p.paging && !page.Restarted {
 		p.Items = append(p.Items, page.Items...)
 	} else {
 		p.Items = page.Items

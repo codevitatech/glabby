@@ -153,7 +153,9 @@ func (s *session) close() {
 	select {
 	case <-s.done:
 	default:
-		_ = s.cmd.Process.Kill()
+		if err := syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+			s.t.Errorf("kill process group: %v", err)
+		}
 		<-s.done
 	}
 	_ = s.master.Close()
@@ -255,6 +257,38 @@ func (s *session) mustSee(want string, d time.Duration) {
 	s.t.Helper()
 	if !s.waitText(want, d) {
 		s.t.Fatalf("%q not on the screen after %v; last output:\n%s", want, d, tail(s.text(), 1500))
+	}
+}
+
+func (s *session) mustSeeFold(want string, d time.Duration) {
+	s.t.Helper()
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		if strings.Contains(strings.ToLower(s.text()), strings.ToLower(want)) {
+			return
+		}
+		time.Sleep(pollEvery)
+	}
+	if !strings.Contains(strings.ToLower(s.text()), strings.ToLower(want)) {
+		s.t.Fatalf("%q not on the screen after %v; last output:\n%s", want, d, tail(s.text(), 1500))
+	}
+}
+
+// mustSeeUI fails the test when the UI has not drawn within d. The token check
+// line on stderr ("glabby: checking the token …") comes before the UI, so the
+// word "glabby" counts only when it appears after that line.
+func (s *session) mustSeeUI(d time.Duration) {
+	s.t.Helper()
+	deadline := time.Now().Add(d)
+	for {
+		text := s.text()
+		if strings.LastIndex(text, "glabby") > strings.LastIndex(text, "checking the token") {
+			return
+		}
+		if !time.Now().Before(deadline) {
+			s.t.Fatalf("the UI did not draw within %v; last output:\n%s", d, tail(text, 1500))
+		}
+		time.Sleep(pollEvery)
 	}
 }
 
@@ -406,6 +440,18 @@ func (s *session) peakRSSKiB() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return max(s.peakKiB, s.readPeak())
+}
+
+func (s *session) checkPeakRSS(t *testing.T) int {
+	t.Helper()
+	peak := s.peakRSSKiB()
+	if peak == 0 {
+		t.Fatal("process ended before peak RSS was sampled")
+	}
+	if peak > peakRSSLimitKiB {
+		t.Fatalf("peak RSS %d KiB is over %d KiB", peak, peakRSSLimitKiB)
+	}
+	return peak
 }
 
 // answersKeys opens the palette with a key and checks that the app draws the

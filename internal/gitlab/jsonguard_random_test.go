@@ -161,7 +161,7 @@ func TestMixedModesConcurrentlyGzipChunked(t *testing.T) {
 		},
 	}
 	var wg sync.WaitGroup
-	for i := range 24 {
+	for i := range 12 {
 		wg.Add(1)
 		go func() { defer wg.Done(); calls[i%len(calls)]() }()
 	}

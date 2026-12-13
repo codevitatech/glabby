@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 const lockRetry = 20 * time.Millisecond
@@ -15,7 +17,8 @@ const lockRetry = 20 * time.Millisecond
 var lockTimeout = 5 * time.Second
 
 // wrap formats "<op> <base name>: <reason>". The OS error is reduced to its
-// reason so a long path never precedes it (errors.Is still works).
+// reason so a long path never precedes it (errors.Is still works). The base
+// name is untrusted, so it is drawn through textsafe.Value.
 func wrap(op, path string, err error) error {
 	var pe *os.PathError
 	var le *os.LinkError
@@ -25,7 +28,7 @@ func wrap(op, path string, err error) error {
 	case errors.As(err, &le):
 		err = le.Err
 	}
-	return fmt.Errorf("%s %s: %w", op, filepath.Base(path), err)
+	return fmt.Errorf("%s %s: %w", op, textsafe.Value(filepath.Base(path)), err)
 }
 
 // TightenDir chmods an existing directory to 0700. Call it only for
@@ -93,12 +96,15 @@ func replaceFile(path, dir string, data []byte, perm os.FileMode) error {
 	if err := renameFile(tmp.Name(), path); err != nil {
 		return wrap("replace", path, err)
 	}
-	if d, err := os.Open(dir); err == nil { // best effort; unsupported on Windows
-		_ = d.Sync()
-		_ = d.Close()
+	if afterRename != nil {
+		afterRename(dir)
 	}
+	syncDir(dir)
 	return nil
 }
+
+// afterRename is a test hook that runs between the rename and the directory sync.
+var afterRename func(dir string)
 
 // Lock takes an exclusive OS file lock (flock on Unix, LockFileEx on Windows)
 // on path, creating it with mode 0600 when missing. Contention is retried
@@ -128,7 +134,7 @@ func LockWithin(path string, timeout time.Duration) (unlock func(), err error) {
 		}
 		if !time.Now().Before(deadline) {
 			_ = f.Close()
-			return nil, fmt.Errorf("locked by another instance (%s)", filepath.Base(path))
+			return nil, fmt.Errorf("locked by another instance (%s)", textsafe.Value(filepath.Base(path)))
 		}
 		time.Sleep(lockRetry)
 	}

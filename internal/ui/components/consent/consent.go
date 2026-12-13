@@ -10,9 +10,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/internal/frame"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/internal/frame"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 // Width is the modal's width on a wide enough terminal.
@@ -82,7 +82,8 @@ const (
 // The full lines, used as they are when they fit.
 var (
 	sentLines  = []string{"random install id · version · os/arch · daily counts", "of screens opened and actions used · active theme"}
-	neverLines = []string{"IP address · tokens · hosts · project, branch, MR or", "job names · logs · usernames · e-mail"}
+	noteText   = "the counts carry no IP address; like any server, the receiver sees the address the connection comes from"
+	neverLines = []string{"tokens · hosts · project, branch, MR or job names ·", "logs · usernames · e-mail"}
 )
 
 // View renders the box, at most Width wide and never wider than width.
@@ -100,6 +101,13 @@ func (m *Modal) View(width int) string {
 	rows = append(rows, "")
 	rows = append(rows, labelled("sent", lipgloss.NewStyle().Foreground(theme.ColorOK).Bold(true), sentLines, cw)...)
 	rows = append(rows, labelled("never", lipgloss.NewStyle().Foreground(theme.ColorFail).Bold(true), neverLines, cw)...)
+	for i, l := range frame.Wrap(noteText, max(cw-7, 1)) {
+		label := "       "
+		if i == 0 {
+			label = theme.Dim.Render("note") + "   "
+		}
+		rows = append(rows, label+theme.Dim.Render(l))
+	}
 	rows = append(rows, "")
 	rows = append(rows, kv("see it", theme.Accent.Render(app.Name+" telemetry show")))
 	rows = append(rows, kv("change", "config set-telemetry on|off  ·  DO_NOT_TRACK=1 always wins"))

@@ -3,8 +3,11 @@
 package e2e
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -28,7 +31,48 @@ var (
 	sinkExpected atomic.Int64
 )
 
-func TestMain(m *testing.M) { os.Exit(run(m)) }
+const netNSMarker = "GLABBY_E2E_NETNS"
+
+func TestMain(m *testing.M) {
+	if code, isolated := runInNetworkNamespace(); isolated {
+		os.Exit(code)
+	}
+	os.Exit(run(m))
+}
+
+func runInNetworkNamespace() (int, bool) {
+	if os.Getenv("CI") == "" || os.Getenv(netNSMarker) != "" {
+		return 0, false
+	}
+	unshare, err := exec.LookPath("unshare")
+	if err != nil {
+		return 0, false
+	}
+	ip, err := exec.LookPath("ip")
+	if err != nil {
+		return 0, false
+	}
+	probe := exec.CommandContext(context.Background(), unshare, "-rn", "--", ip, "link", "set", "lo", "up") //nolint:gosec // fixed command from LookPath results
+	probe.Stdout, probe.Stderr = io.Discard, io.Discard
+	if probe.Run() != nil {
+		return 0, false
+	}
+
+	args := []string{"-rn", "--", "sh", "-c", "ip link set lo up && exec \"$@\"", "sh", os.Args[0]}
+	args = append(args, os.Args[1:]...)
+	cmd := exec.CommandContext(context.Background(), unshare, args...) //nolint:gosec // only re-exec this test binary under unshare
+	cmd.Env = append(os.Environ(), netNSMarker+"=1")
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			return exit.ExitCode(), true
+		}
+		fmt.Fprintln(os.Stderr, "e2e: run in network namespace:", err)
+		return 1, true
+	}
+	return 0, true
+}
 
 // unavailable says what the package needs and this machine lacks. A developer's
 // machine skips the package with a loud line; CI (the CI variable is set) fails,
@@ -85,6 +129,8 @@ func run(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, "e2e:", err)
 		return 1
 	}
+	// TestMain has no testing.T; defer also removes the shared directory when
+	// setup or any test fails.
 	defer func() { _ = os.RemoveAll(dir) }()
 	if theCA, err = newTestCA(); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: ca:", err)
@@ -104,7 +150,7 @@ func run(m *testing.M) int {
 	defer sink.close()
 	telemetrySink = sink
 	// The release build has an endpoint; so has this one, and it is the sink.
-	ldflags := "-X gitlab.com/yagizkambak/glabby/internal/telemetry.Endpoint=" + sink.url
+	ldflags := "-X gitlab.com/codevita-solutions/glabby/internal/telemetry.Endpoint=" + sink.url
 	goTool, err := exec.LookPath("go")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: FAIL: no go tool to build the binary under test:", err)

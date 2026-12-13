@@ -8,9 +8,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 )
 
 func TestLoadReadErrorsKeepPathAndReason(t *testing.T) {
@@ -89,5 +90,29 @@ func TestLoadLoopText(t *testing.T) {
 	_, err := LoadLenient(a)
 	if want := "read config: too many levels of symbolic links (" + a + ")"; err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
+	}
+}
+
+func TestLoadReadErrorEscapesControlInPath(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("HOME", filepath.Join(base, "nohome"))
+	dir := filepath.Join(base, "a\nFAKE: pwned\r\x1b]0;PWNED\x07b")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Skipf("no such directory name: %v", err)
+	}
+	p := filepath.Join(dir, "sub")
+	if err := os.Mkdir(p, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := LoadLenient(p)
+	if !errors.Is(err, fsutil.ErrNotRegular) {
+		t.Fatalf("err = %v, want ErrNotRegular", err)
+	}
+	msg := err.Error()
+	if strings.ContainsAny(msg, "\n\r\x1b\x07") {
+		t.Fatalf("raw control or newline survived in error: %q", msg)
+	}
+	if !strings.Contains(msg, `\nFAKE: pwned`) || !strings.Contains(msg, `\x1b`) {
+		t.Fatalf("controls were not escaped: %q", msg)
 	}
 }

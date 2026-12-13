@@ -56,7 +56,7 @@ func TestListPipelinesParses(t *testing.T) {
 	}
 	p := ps[0]
 	if p.Status != "running" || p.Author != "mert" || p.Stages[2].Status != "running" ||
-		p.Duration != 252*time.Second || p.SHA != "a1f3c9e3" || len(p.Stages) != 4 {
+		p.Duration != 252*time.Second || p.SHA != "a1f3c9e3" || p.FullSHA != "a1f3c9e3d4b5a6978877665544332211aabbccdd" || len(p.Stages) != 4 {
 		t.Fatalf("pipeline %+v", p)
 	}
 	if ps[1].Status != "failed" {

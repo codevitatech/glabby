@@ -27,14 +27,29 @@ var ErrTooLarge = errors.New("file is too large")
 // with ErrTooLarge, never truncated. The error carries the file's base name and
 // the reason, never its content.
 func ReadRegular(path string) ([]byte, error) {
-	fi, err := os.Stat(path)
+	return readChecked(path, os.Stat, openRegular)
+}
+
+// ReadOwnFile reads an app-owned file at path without following symlinks. Any
+// symlink (also a dangling one or a loop), FIFO, device, socket or directory is
+// refused with an error that matches ErrNotRegular, and a missing file keeps
+// errors.Is(err, os.ErrNotExist). On Unix the open carries O_NOFOLLOW as well
+// as O_NONBLOCK and checks the open descriptor; on Windows Lstat runs before
+// the open and the open handle is checked. Like ReadRegular, it caps the read
+// at MaxReadSize (ErrTooLarge) and reports only the file's base name.
+func ReadOwnFile(path string) ([]byte, error) {
+	return readChecked(path, os.Lstat, openOwn)
+}
+
+func readChecked(path string, stat func(string) (os.FileInfo, error), open func(string) (*os.File, error)) ([]byte, error) {
+	fi, err := stat(path)
 	if err != nil {
 		return nil, wrap("read", path, err)
 	}
 	if !fi.Mode().IsRegular() {
 		return nil, wrap("read", path, ErrNotRegular)
 	}
-	f, err := openRegular(path)
+	f, err := open(path)
 	if err != nil {
 		return nil, wrap("read", path, err)
 	}

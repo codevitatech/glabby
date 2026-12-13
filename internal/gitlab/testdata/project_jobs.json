@@ -20,7 +20,7 @@
             "detailedStatus": { "action": { "confirmationMessage": null } },
             "stage": { "name": "test" },
             "runner": { "description": "Acme | Docker Runner" },
-            "pipeline": { "iid": "97" }
+            "pipeline": { "iid": "97", "sha": "a1f3c9e3d4b5a6978877665544332211aabbccdd" }
           },
           {
             "id": "gid://gitlab/Ci::Build/15164075605",

@@ -5,7 +5,7 @@ package auth
 import (
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/fsutil/fsutiltest"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil/fsutiltest"
 )
 
 func TestGlabTokenIgnoresFIFO(t *testing.T) {

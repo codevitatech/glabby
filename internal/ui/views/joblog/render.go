@@ -7,11 +7,11 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/trace"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/trace"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 // View renders the header, the visible window of the log and the search line.
@@ -37,6 +37,8 @@ func (v *View) View(width, height int) string {
 	switch {
 	case v.dl.Active():
 		return ui.Overlay(res, v.dl.View(width), width, height)
+	case v.prompt != nil:
+		return ui.Overlay(res, v.prompt.View(width, height), width, height)
 	case v.pending.Active():
 		return ui.Overlay(res, v.pending.View(width), width, height)
 	}
@@ -108,7 +110,7 @@ func (v *View) rowFull(l trace.Line, li int, selected, picked bool, width, gw in
 		if l.Duration > 0 {
 			dur = textfmt.Short(l.Duration)
 		}
-		head := ansi.Truncate(indent+m+" "+ansi.Strip(textfmt.SanitizeRow(l.Text, avail)), max(avail-len(dur)-1, 0), "…")
+		head := ansi.Truncate(indent+m+" "+textsafe.DropSGR(textfmt.SanitizeRow(l.Text, avail)), max(avail-len(dur)-1, 0), "…")
 		pad := max(avail-ansi.StringWidth(head)-len(dur), 0)
 		// The rule fills the gap; a space on each side keeps the text readable.
 		rule := strings.Repeat(" ", pad)

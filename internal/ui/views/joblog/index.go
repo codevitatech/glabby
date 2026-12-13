@@ -3,7 +3,7 @@ package joblog
 import (
 	"sort"
 
-	"gitlab.com/yagizkambak/glabby/internal/trace"
+	"gitlab.com/codevita-solutions/glabby/internal/trace"
 )
 
 // index maps display rows to trace lines. It is extended incrementally: only

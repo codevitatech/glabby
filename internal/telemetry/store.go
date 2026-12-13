@@ -4,12 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"sort"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 )
 
 // Counts are one day's counters. Version and Theme are fixed when the day
@@ -79,31 +78,19 @@ func (f *FileStore) SetWait(d time.Duration) *FileStore { f.wait = d; return f }
 // Path is the state file, for `telemetry show`.
 func (f *FileStore) Path() string { return f.path }
 
-// Load reads the file. A missing file is empty data. Anything that is not a
-// regular file (a FIFO would hang the open, a symlink may point anywhere) and
-// a malformed file are errors; the caller starts fresh.
+// Load reads the file without following symlinks. A missing file is empty data.
+// Anything that is not a regular file (a FIFO would hang, a symlink may point
+// anywhere) and a malformed or oversized file are errors; the caller starts fresh.
 func (f *FileStore) Load() (Data, error) {
-	fi, err := os.Lstat(f.path)
+	raw, err := fsutil.ReadOwnFile(f.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return Data{}, nil
 	}
 	if err != nil {
 		return Data{}, fmt.Errorf("telemetry state: %w", err)
 	}
-	if !fi.Mode().IsRegular() {
-		return Data{}, errors.New("telemetry state is not a regular file")
-	}
-	file, err := os.Open(f.path)
-	if err != nil {
-		return Data{}, fmt.Errorf("telemetry state: %w", err)
-	}
-	defer func() { _ = file.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(file, maxStoreFile+1))
-	if err != nil {
-		return Data{}, fmt.Errorf("telemetry state: %w", err)
-	}
 	if len(raw) > maxStoreFile {
-		return Data{}, errors.New("telemetry state is too large")
+		return Data{}, fmt.Errorf("telemetry state: %w", fsutil.ErrTooLarge)
 	}
 	return decode(raw)
 }

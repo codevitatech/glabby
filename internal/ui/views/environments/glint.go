@@ -3,8 +3,8 @@ package environments
 import (
 	"github.com/charmbracelet/lipgloss"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 // glint is the production celebration: a band of Pending-coloured cells that

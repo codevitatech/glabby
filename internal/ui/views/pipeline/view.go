@@ -12,15 +12,16 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/form"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/modal"
-	"gitlab.com/yagizkambak/glabby/internal/ui/filedialog"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/joblog"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/form"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/modal"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/promptmodal"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/filedialog"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/joblog"
 )
 
 const (
@@ -73,11 +74,13 @@ type View struct {
 	// tailOffset is the tail's trace offset; only handleTailMsg advances it.
 	tailOffset *atomic.Int64
 
-	pending  modal.Pending
-	playForm *form.Model
-	playJob  model.Job
-	dl       filedialog.Dialog
-	now      func() time.Time
+	pending       modal.Pending
+	prompt        *promptmodal.Model
+	promptLoading bool
+	playForm      *form.Model
+	playJob       model.Job
+	dl            filedialog.Dialog
+	now           func() time.Time
 }
 
 // New creates the graph view of pipeline iid in project.
@@ -128,7 +131,7 @@ func (v *View) Summary(width int) string {
 
 // CapturingInput reports whether a confirmation modal or play form is open.
 func (v *View) CapturingInput() bool {
-	return v.pending.Active() || v.playForm != nil || v.dl.Active()
+	return v.pending.Active() || v.prompt != nil || v.playForm != nil || v.dl.Active()
 }
 
 func (v *View) key() poller.Key {
@@ -154,11 +157,14 @@ func (v *View) Hints() []ui.Hint {
 	if v.pending.Active() {
 		return []ui.Hint{{Key: "y/enter", Label: "confirm"}, {Key: "n/esc", Label: "cancel"}}
 	}
+	if v.prompt != nil {
+		return v.prompt.Hints()
+	}
 	if v.playForm != nil {
 		return []ui.Hint{{Key: "ctrl+a", Label: "+var"}, {Key: "ctrl+s", Label: "play"}, {Key: "esc", Label: "cancel"}}
 	}
 	ro := !v.deps.CanWrite
-	return []ui.Hint{
+	hints := []ui.Hint{
 		{Key: "h/j/k/l", Label: "move"},
 		{Key: "enter", Label: "open", Prio: 2},
 		{Key: "n", Label: "needs view"},
@@ -170,6 +176,10 @@ func (v *View) Hints() []ui.Hint {
 		{Key: "c/C", Label: "cancel", Disabled: ro, Prio: 1},
 		{Key: "p", Label: "play", Disabled: ro},
 	}
+	if v.promptAvailable() {
+		hints = append(hints, ui.Hint{Key: "P", Label: "prompt"})
+	}
+	return hints
 }
 
 // Subscriptions returns the graph polling job, plus a second job for the mini
@@ -244,7 +254,7 @@ func (v *View) firstJobCol() int {
 
 // Update handles poller results, ticks and keys.
 func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
-	if v.dl.Update(msg) {
+	if v.dl.Update(msg) || v.prompt.Update(msg) {
 		return v, nil
 	}
 	switch m := msg.(type) {
@@ -255,6 +265,8 @@ func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
 		return v, v.applyGraph(m.Graph)
 	case tailMsg:
 		v.handleTailMsg(m)
+	case promptTraceMsg:
+		return v, v.onPromptTrace(m)
 	case poller.ErrMsg:
 		if m.Key == v.key() {
 			v.err = m.Err
@@ -276,6 +288,8 @@ func (v *View) updateKey(m tea.KeyMsg) tea.Cmd {
 		return v.dl.Key(m)
 	case v.pending.Active():
 		return v.confirmKey(m)
+	case v.prompt != nil:
+		return v.promptKey(m)
 	case v.playForm != nil:
 		return v.playFormKey(m)
 	}
@@ -356,6 +370,8 @@ func (v *View) handleKey(m tea.KeyMsg) tea.Cmd {
 		return v.startCancelPipeline()
 	case "p":
 		return v.startPlayJob()
+	case "P":
+		return v.openPrompt()
 	case "enter":
 		return v.enter()
 	}

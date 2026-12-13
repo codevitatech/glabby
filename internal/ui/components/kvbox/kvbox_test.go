@@ -6,8 +6,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/kvbox"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/kvbox"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 func TestBoxShape(t *testing.T) {

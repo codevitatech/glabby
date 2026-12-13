@@ -18,8 +18,8 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go"
 	"golang.org/x/time/rate"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
 // dataThenErr yields data, then err (never io.EOF itself).

@@ -11,15 +11,15 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
 
 const (
@@ -71,13 +71,14 @@ type row struct {
 
 // level caches one group's contents (key "" is the root) for the view's lifetime.
 type level struct {
-	groups           []model.Group
-	projects         []model.Project
-	gNext, pNext     string
-	gLoaded, pLoaded bool
-	gBusy, pBusy     bool
-	err              error
-	sel              int
+	groups             []model.Group
+	projects           []model.Project
+	gNext, pNext       string
+	gLoaded, pLoaded   bool
+	gBusy, pBusy       bool
+	gErr, pErr         error
+	gPending, pPending bool
+	sel                int
 }
 
 // Messages produced by one-off fetch commands.
@@ -110,9 +111,10 @@ type View struct {
 	width    int // body size from ui.ResizeMsg
 	height   int
 
-	path   []string // group full paths from the root to the current level
-	levels map[string]*level
-	recent []string
+	path       []string // group full paths from the root to the current level
+	levels     map[string]*level
+	recent     []string
+	recentBusy bool
 
 	me           model.User // the current user, for the personal row
 	meOK, meBusy bool
@@ -184,6 +186,7 @@ func (v *View) fetchProjects(group, page string) tea.Cmd {
 
 func (v *View) loadRecent() tea.Cmd {
 	rec, name := v.deps.Recent, v.deps.Context.Name
+	v.recentBusy = true
 	return func() tea.Msg {
 		items, _ := rec.List(name) // an unreadable history only means an empty section
 		return recentMsg{items: items}
@@ -211,16 +214,16 @@ func (v *View) openLevel(path string) tea.Cmd {
 // retry refetches what a failed level is missing (first pages, or the next page
 // that failed); busy parts are left alone so a repeated key cannot double-fire.
 func (v *View) retry(path string, lv *level) tea.Cmd {
-	if lv.err == nil {
+	if lv.gErr == nil && lv.pErr == nil {
 		return nil
 	}
 	var cmds []tea.Cmd
-	if !lv.gBusy && (!lv.gLoaded || lv.gNext != "") {
-		lv.gBusy = true
+	if lv.gErr != nil && !lv.gBusy && (!lv.gLoaded || lv.gNext != "") {
+		lv.gBusy, lv.gPending = true, false
 		cmds = append(cmds, v.fetchGroups(path, lv.gNext))
 	}
-	if !lv.pBusy && (!lv.pLoaded || lv.pNext != "") {
-		lv.pBusy = true
+	if lv.pErr != nil && !lv.pBusy && (!lv.pLoaded || lv.pNext != "") {
+		lv.pBusy, lv.pPending = true, false
 		cmds = append(cmds, v.fetchProjects(path, lv.pNext))
 	}
 	return tea.Batch(cmds...)
@@ -265,14 +268,7 @@ func (v *View) Hints() []ui.Hint {
 // Subscriptions is empty: the picker never polls.
 func (v *View) Subscriptions() []poller.Job { return nil }
 
-func (v *View) rows() []row {
-	if v.searchActive() {
-		out := make([]row, 0, len(v.results))
-		for _, p := range v.results {
-			out = append(out, row{kind: kindProject, name: p.Name, path: p.FullPath, activity: p.LastActivity})
-		}
-		return out
-	}
+func (v *View) levelRows() []row {
 	var out []row
 	if len(v.path) == 0 {
 		for _, p := range v.recent {
@@ -292,6 +288,17 @@ func (v *View) rows() []row {
 	return out
 }
 
+func (v *View) rows() []row {
+	if v.searchActive() {
+		out := make([]row, 0, len(v.results))
+		for _, p := range v.results {
+			out = append(out, row{kind: kindProject, name: p.Name, path: p.FullPath, activity: p.LastActivity})
+		}
+		return out
+	}
+	return v.levelRows()
+}
+
 func (v *View) clamp() {
 	s := v.sel()
 	c := listview.Cursor{Sel: *s}
@@ -303,13 +310,17 @@ func (v *View) clamp() {
 func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
 	switch m := msg.(type) {
 	case recentMsg:
-		v.recent = m.items
+		v.recentBusy, v.recent = false, m.items
+		return v, v.levelToast()
 	case userMsg:
 		v.onUser(m)
+		return v, v.levelToast()
 	case groupsMsg:
 		v.onGroups(m)
+		return v, v.levelToast()
 	case projectsMsg:
 		v.onProjects(m)
+		return v, v.levelToast()
 	case searchTickMsg:
 		if m.seq != v.searchSeq || len([]rune(v.query)) < minQuery {
 			return v, nil
@@ -344,10 +355,10 @@ func (v *View) onGroups(m groupsMsg) {
 	}
 	lv.gBusy = false
 	if m.err != nil {
-		lv.err = m.err
+		lv.gErr, lv.gPending = m.err, m.parent == v.cwd()
 		return
 	}
-	lv.err, lv.gLoaded, lv.gNext = nil, true, m.page.Next
+	lv.gErr, lv.gPending, lv.gLoaded, lv.gNext = nil, false, true, m.page.Next
 	if len(lv.projects) > 0 && lv.sel >= len(lv.groups) { // cursor is in the projects: keep it there
 		lv.sel += len(m.page.Items)
 	}
@@ -361,10 +372,10 @@ func (v *View) onProjects(m projectsMsg) {
 	}
 	lv.pBusy = false
 	if m.err != nil {
-		lv.err = m.err
+		lv.pErr, lv.pPending = m.err, m.group == v.cwd()
 		return
 	}
-	lv.err, lv.pLoaded, lv.pNext = nil, true, m.page.Next
+	lv.pErr, lv.pPending, lv.pLoaded, lv.pNext = nil, false, true, m.page.Next
 	lv.projects = append(lv.projects, m.page.Items...)
 }
 
@@ -436,6 +447,7 @@ func (v *View) listKey(m tea.KeyMsg) tea.Cmd {
 		case v.searchActive():
 			v.clearSearch()
 		case len(v.path) > 0:
+			v.clearPending()
 			v.path = v.path[:len(v.path)-1]
 		}
 	case "r":
@@ -470,8 +482,8 @@ func (v *View) maybeLoadMore() tea.Cmd {
 	lv, path := v.lvl(), v.cwd()
 	// Projects come last, so they load first once the cursor is on one; groups
 	// go before projects otherwise.
-	canProjects := lv.pNext != "" && !lv.pBusy
-	canGroups := lv.gNext != "" && !lv.gBusy
+	canProjects := lv.pNext != "" && !lv.pBusy && lv.pErr == nil
+	canGroups := lv.gNext != "" && !lv.gBusy && lv.gErr == nil
 	switch {
 	case canProjects && (rows[len(rows)-1].kind == kindProject || !canGroups):
 		lv.pBusy = true
@@ -501,6 +513,7 @@ func (v *View) open() tea.Cmd {
 		r.path = personalKey
 	}
 	if r.kind == kindGroup || r.kind == kindPersonal {
+		v.clearPending()
 		v.path = append(v.path, r.path)
 		return v.openLevel(r.path)
 	}
@@ -586,10 +599,10 @@ func (v *View) emptyText() string {
 	}
 	lv := v.lvl()
 	switch {
-	case lv.err != nil && !lv.gLoaded:
-		return "could not load: " + ui.ErrText(lv.err)
-	case lv.err != nil && !lv.pLoaded:
-		return "could not load: " + ui.ErrText(lv.err)
+	case lv.gErr != nil && !lv.gLoaded:
+		return "could not load: " + ui.ErrText(lv.gErr)
+	case lv.pErr != nil && !lv.pLoaded:
+		return "could not load: " + ui.ErrText(lv.pErr)
 	case !lv.gLoaded || !lv.pLoaded:
 		return "loading…"
 	case v.cwd() == personalKey:

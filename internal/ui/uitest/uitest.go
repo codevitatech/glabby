@@ -9,9 +9,12 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
@@ -211,16 +214,43 @@ func Paste(s string) tea.KeyMsg {
 }
 
 // Dirty reports whether raw frame text still holds something a terminal would
-// act on: an OSC or any ESC that is not a CSI colour sequence, BEL, CR or a C1
-// control character. Pass the output of View before it is stripped.
+// act on. Only SGR colour sequences (ESC [ params m), newlines and printable
+// text are clean; every other ESC sequence (OSC, cursor moves, erase), C0
+// control (BEL, CR, tab, NUL), C1 control and hidden or bidi character (textsafe.Hidden) is dirty. Pass the
+// output of View before it is stripped.
 func Dirty(frame string) bool {
-	for i, r := range frame {
+	for i := 0; i < len(frame); {
+		r, n := utf8.DecodeRuneInString(frame[i:])
 		switch {
-		case r == '\a', r == '\r', r >= 0x80 && r <= 0x9f:
-			return true
-		case r == 0x1b && !strings.HasPrefix(frame[i:], "\x1b["):
+		case r == 0x1b:
+			end := sgrEnd(frame[i:])
+			if end == 0 {
+				return true
+			}
+			i += end
+			continue
+		case r == '\n':
+		case r < 0x20, r == 0x7f, r >= 0x80 && r <= 0x9f, textsafe.Hidden(r), r == utf8.RuneError && n == 1:
 			return true
 		}
+		i += n
 	}
 	return false
+}
+
+// sgrEnd returns the length of a leading ESC [ digits/;/: m sequence, or 0.
+func sgrEnd(s string) int {
+	if !strings.HasPrefix(s, "\x1b[") {
+		return 0
+	}
+	for j := 2; j < len(s); j++ {
+		switch c := s[j]; {
+		case c == 'm':
+			return j + 1
+		case c >= '0' && c <= '9', c == ';', c == ':':
+		default:
+			return 0
+		}
+	}
+	return 0
 }

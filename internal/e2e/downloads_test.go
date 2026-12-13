@@ -212,7 +212,7 @@ func TestDownloadJobNamesStayInsideTheDirectory(t *testing.T) {
 			w := newWorld(t, gl)
 			before := len(w.strays())
 			s := w.start()
-			s.mustSee("glabby", 8*time.Second)
+			s.mustSeeUI(8 * time.Second)
 			s.drive([]string{"?#1428", "\r", "?upstream", "d", "?FILE"})
 			mark := s.rawLen()
 			s.send("\r")

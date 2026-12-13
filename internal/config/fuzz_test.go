@@ -230,7 +230,7 @@ var loadErrRe = func() *regexp.Regexp {
 	one := `(?:context ` + name + ` has no host|context ` + name + `: host: ` + regexp.QuoteMeta(ErrBadHost.Error()) +
 		`|context ` + name + `: registry_host: ` + regexp.QuoteMeta(errRegistryHost.Error()) +
 		`|duplicate context ` + name + `|current-context does not exist: ` + name + `)`
-	return regexp.MustCompile(`^config is not valid YAML(?: \(line \d+\))?$|^invalid config \(config\.yaml\): ` + one + `(?:; ` + one + `)*$`)
+	return regexp.MustCompile(`^config is not valid YAML(?: \(line \d+\))?$|^config: too many entries$|^invalid config \(config\.yaml\): ` + one + `(?:; ` + one + `)*$`)
 }()
 
 // FuzzLoadYAML feeds hostile bytes through Load and LoadLenient: no panic, the

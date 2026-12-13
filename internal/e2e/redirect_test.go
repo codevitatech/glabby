@@ -224,7 +224,7 @@ func checkWriteRedirect(t *testing.T, route string, keys []string, kind string, 
 		return redirectTo(route, status, rw.target(kind))
 	})
 	s := rw.start()
-	s.mustSee("glabby", 8*time.Second)
+	s.mustSeeUI(8 * time.Second)
 	s.drive(keys)
 	waitCount(t, rw.gl, route) // the redirect was served
 	s.waitQuiet(400*time.Millisecond, 4*time.Second)

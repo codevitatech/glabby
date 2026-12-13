@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"gitlab.com/codevita-solutions/glabby/internal/safecheck"
 )
 
 type tokKind int
@@ -165,8 +167,10 @@ func checkRaw(raw []byte, bellOK bool) []string {
 func checkToken(t token, toks []token, i int, bellOK bool) string {
 	switch t.kind {
 	case tokText:
-		if j := strings.IndexAny(t.text, bidi); j >= 0 {
-			return fmt.Sprintf("bidi control U+%04X in %q", []rune(t.text[j:])[0], clip(t.text))
+		for _, r := range t.text {
+			if safecheck.HiddenInText(r) {
+				return fmt.Sprintf("hidden character U+%04X in %q", r, clip(t.text))
+			}
 		}
 	case tokCSI:
 		for _, re := range allowedCSI {

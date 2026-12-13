@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 )
 
 // dotfiles lays out an app directory whose config.yaml links into a

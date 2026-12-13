@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // homeHost holds a k and an s on purpose: U+212A (Kelvin sign) folds to k and

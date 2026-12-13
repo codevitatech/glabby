@@ -8,15 +8,16 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
-	"gitlab.com/yagizkambak/glabby/internal/download"
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/ratelimit"
-	"gitlab.com/yagizkambak/glabby/internal/state"
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/ui/clipboard"
+	"gitlab.com/codevita-solutions/glabby/internal/aihandoff"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/download"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
+	"gitlab.com/codevita-solutions/glabby/internal/state"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/clipboard"
 )
 
 // Hint is one key/label pair in the hints bar. When the bar is wider than the
@@ -71,6 +72,8 @@ type Deps struct {
 	Clipboard clipboard.Writer
 	// Downloads runs artifact downloads (nil disables them).
 	Downloads *download.Manager
+	// AI is the validated AI handoff command; nil disables it.
+	AI *aihandoff.Command
 	// Experiments is the set of enabled Labs features (nil: none).
 	Experiments map[string]bool
 	// Celebrator plays celebration melodies; nil means visual only.

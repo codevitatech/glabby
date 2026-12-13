@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/app"
+	"gitlab.com/codevita-solutions/glabby/internal/app"
 )
 
 func TestLoadMissingFile(t *testing.T) {
@@ -50,6 +50,21 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	}
 	if di.Mode().Perm() != 0o700 {
 		t.Errorf("dir mode = %v, want 0700", di.Mode().Perm())
+	}
+}
+
+func TestLoadAIConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("ai:\n  command: [claude, --print, '{prompt}']\n  workdir: start\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := AIConfig{Command: []string{"claude", "--print", "{prompt}"}, Workdir: "start"}
+	if got.AI.Workdir != want.Workdir || strings.Join(got.AI.Command, "\x00") != strings.Join(want.Command, "\x00") {
+		t.Fatalf("AI config = %+v, want %+v", got.AI, want)
 	}
 }
 
@@ -459,6 +474,21 @@ func TestHostLabelNeverShowsCredentials(t *testing.T) {
 		if got := (Context{Host: host}).HostLabel(); got != want {
 			t.Errorf("HostLabel(%q) = %q, want %q", host, got, want)
 		}
+	}
+}
+
+func TestConfigDecodeCapsYAMLNodes(t *testing.T) {
+	var body strings.Builder
+	body.WriteString("experimental:\n")
+	for range 10001 {
+		body.WriteString("  - item\n")
+	}
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(body.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil || err.Error() != "config: too many entries" {
+		t.Fatalf("Load err = %v, want config: too many entries", err)
 	}
 }
 

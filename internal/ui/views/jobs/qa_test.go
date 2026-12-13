@@ -3,8 +3,8 @@ package jobs
 import (
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab/gitlabtest"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab/gitlabtest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 // QA (after the shared-helper refactor): every tab fits every size.

@@ -13,15 +13,30 @@ import (
 )
 
 func TestOpenRegularClearsNonblock(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "f")
-	if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
+	for name, open := range map[string]func(string) (*os.File, error){"regular": openRegular, "own": openOwn} {
+		t.Run(name, func(t *testing.T) {
+			p := filepath.Join(t.TempDir(), "f")
+			if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			f, err := open(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = f.Close() }()
+			flags := fdFlags(t, f)
+			if flags&unix.O_NONBLOCK != 0 {
+				t.Fatal("O_NONBLOCK is still set after the open")
+			}
+			if flags&unix.O_ACCMODE != unix.O_RDONLY {
+				t.Fatalf("flags %#x are not read-only", flags)
+			}
+		})
 	}
-	f, err := openRegular(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
+}
+
+func fdFlags(t *testing.T, f *os.File) int {
+	t.Helper()
 	rc, err := f.SyscallConn()
 	if err != nil {
 		t.Fatal(err)
@@ -31,12 +46,7 @@ func TestOpenRegularClearsNonblock(t *testing.T) {
 	if err := rc.Control(func(fd uintptr) { flags, ferr = unix.FcntlInt(fd, unix.F_GETFL, 0) }); err != nil || ferr != nil {
 		t.Fatal(err, ferr)
 	}
-	if flags&unix.O_NONBLOCK != 0 {
-		t.Fatal("O_NONBLOCK is still set after the open")
-	}
-	if flags&unix.O_ACCMODE != unix.O_RDONLY {
-		t.Fatalf("flags %#x are not read-only", flags)
-	}
+	return flags
 }
 
 func TestOpenRetryingWaitsOutEAGAIN(t *testing.T) {

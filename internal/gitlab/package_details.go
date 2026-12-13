@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // maxSHA256Text bounds a listed checksum. A real one has 64 characters; a
@@ -108,7 +108,8 @@ func (c *client) GetPackage(ctx context.Context, id string) (model.PackageDetail
 	var data struct {
 		Package *gqlPackageDetails `json:"package"`
 	}
-	if err := c.graphqlOptional(ctx, build, map[string]any{"id": id}, &data); err != nil {
+	types := []string{"PackageDetailsType", "PackageFile", "HelmFileMetadata"}
+	if err := c.graphqlOptional(ctx, types, build, map[string]any{"id": id}, &data); err != nil {
 		return model.PackageDetails{}, err
 	}
 	if data.Package == nil {

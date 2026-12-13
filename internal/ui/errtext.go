@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/charmbracelet/x/ansi"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
 )
 
 // ErrText turns an API error into a one-line, user-facing message. Known
@@ -43,5 +43,5 @@ func clean(s string) string {
 	if len(s) > maxCleanInput {
 		s = strings.ToValidUTF8(s[:maxCleanInput], "")
 	}
-	return ansi.Strip(textfmt.SanitizeRow(strings.Join(strings.Fields(s), " "), 200))
+	return textsafe.DropSGR(textfmt.SanitizeRow(strings.Join(strings.Fields(s), " "), 200))
 }

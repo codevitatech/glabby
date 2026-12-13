@@ -1,0 +1,20 @@
+ scope project+group    status all                                                                            / search
+  STATUS     ID       DESCRIPTION                       TYPE     TAGS                     VERSION   JOBS     CONTACTED
+  ● idle     #910     instance-11                       instance –                        –         –        –        
+  ● idle     #911     instance-12                       instance –                        –         –        –        
+  ● idle     #912     instance-13                       instance –                        –         –        –        
+  ● idle     #913     instance-14                       instance –                        –         –        –        
+  ● idle     #914     instance-15                       instance –                        –         –        –        
+  ● idle     #915     instance-16                       instance –                        –         –        –        
+  ● idle     #916     instance-17                       instance –                        –         –        –        
+  ● idle     #917     instance-18                       instance –                        –         –        –        
+  ● idle     #918     instance-19                       instance –                        –         –        –        
+  ● idle     #919     instance-20                       instance –                        –         –        –        
+  ● idle     #920     instance-21                       instance –                        –         –        –        
+▌ ● idle     #921     instance-22                       instance –                        –         –        –        
+
+┌─ #921 instance-22 ─────────────────────────────────────────────────────────────────────────── p pause: admin only ─┐
+│ loading jobs…                                                                                                      │
+│ executor - · -                                                                                                     │
+│ last jobs -   enter lists jobs on this runner                                                                      │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘

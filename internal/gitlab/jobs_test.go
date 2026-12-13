@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 func traceClient(t *testing.T, h http.HandlerFunc) Client {
@@ -234,15 +234,17 @@ func TestJobTraceBuildFailureWrapsURLError(t *testing.T) {
 }
 
 func TestGetJob(t *testing.T) {
+	const fullSHA = "a1f3c9e3d4b5a6978877665544332211aabbccdd"
 	c := traceClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"id":42,"name":"unit","stage":"test","status":"running","duration":12.5,
-			"runner":{"id":1,"description":"shared-1"},"pipeline":{"id":999,"iid":17,"project_id":1}}`))
+		_, _ = w.Write([]byte(`{"id":42,"name":"unit","stage":"test","status":"running","ref":"main","duration":12.5,
+			"runner":{"id":1,"description":"shared-1"},"pipeline":{"id":999,"iid":17,"project_id":1,"sha":"` + fullSHA + `"}}`))
 	})
 	j, err := c.GetJob(context.Background(), testProject, 42)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if j.ID != 42 || j.Name != "unit" || j.Stage != "test" || j.Status != "running" ||
+		j.Ref != "main" || j.SHA != fullSHA ||
 		j.Runner != "shared-1" || j.PipelineIID != 17 || j.Duration != 12500*time.Millisecond {
 		t.Fatalf("%+v", j)
 	}
@@ -283,7 +285,7 @@ func TestListProjectJobsByStatus(t *testing.T) {
 	if j0.ID != 13506398555 || j0.Name != "lint" || j0.Stage != "test" || j0.Status != model.StatusFailed ||
 		j0.Duration != 32*time.Second || !j0.StartedAt.Equal(wantStarted) || !j0.CreatedAt.Equal(wantCreated) ||
 		j0.AllowFailure || j0.Runner != "Acme | Docker Runner" ||
-		j0.PipelineIID != 97 || j0.Ref != "refs/merge-requests/38/head" ||
+		j0.PipelineIID != 97 || j0.Ref != "refs/merge-requests/38/head" || j0.SHA != "a1f3c9e3d4b5a6978877665544332211aabbccdd" ||
 		j0.FailureMessage != "There has been a runner system failure, please try again" ||
 		j0.FailureReason != "runner_system_failure" {
 		t.Fatalf("job 0: %+v", j0)
@@ -404,23 +406,51 @@ func TestListProjectJobsFailureMessageDropsHelpLink(t *testing.T) {
 	}
 }
 
+// writeX streams n bytes of "x" from one small chunk, so the server side of a
+// trace-cap test never holds a body the size of the cap.
+func writeX(w io.Writer, n int64) {
+	chunk := bytes.Repeat([]byte("x"), 1<<20)
+	for n > 0 {
+		k := min(n, int64(len(chunk)))
+		if _, err := w.Write(chunk[:k]); err != nil {
+			return
+		}
+		n -= k
+	}
+}
+
+// smallTraceCap lowers the trace cap for one test: the checks are about the
+// bytes either side of the cap, not its size.
+func smallTraceCap(t *testing.T) {
+	t.Helper()
+	old := maxTraceBody
+	maxTraceBody = 1 << 20
+	t.Cleanup(func() { maxTraceBody = old })
+}
+
+func TestMaxTraceBodyIs64MiB(t *testing.T) {
+	if maxTraceBody != 64<<20 {
+		t.Fatalf("maxTraceBody = %d, want 64 MiB", maxTraceBody)
+	}
+}
+
 func TestJobTrace200LongerThanLimitReportsCap(t *testing.T) {
-	big := bytes.Repeat([]byte("x"), maxTraceBody+10)
-	c := traceClient(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(big) })
+	smallTraceCap(t)
+	c := traceClient(t, func(w http.ResponseWriter, _ *http.Request) { writeX(w, maxTraceBody+10) })
 	data, next, err := c.JobTrace(context.Background(), testProject, 1, 0)
-	if !errors.Is(err, ErrTraceCapped) || len(data) != maxTraceBody || next != maxTraceBody {
+	if !errors.Is(err, ErrTraceCapped) || int64(len(data)) != maxTraceBody || next != maxTraceBody {
 		t.Fatalf("len=%d next=%d err=%v", len(data), next, err)
 	}
 }
 
 func TestJobTrace200ExactlyLimitIsNotCapped(t *testing.T) {
-	exact := bytes.Repeat([]byte("x"), maxTraceBody)
+	smallTraceCap(t)
 	c := traceClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Length", strconv.Itoa(len(exact)))
-		_, _ = w.Write(exact)
+		w.Header().Set("Content-Length", strconv.FormatInt(maxTraceBody, 10))
+		writeX(w, maxTraceBody)
 	})
 	data, next, err := c.JobTrace(context.Background(), testProject, 1, 0)
-	if err != nil || len(data) != maxTraceBody || next != maxTraceBody {
+	if err != nil || int64(len(data)) != maxTraceBody || next != maxTraceBody {
 		t.Fatalf("len=%d next=%d err=%v", len(data), next, err)
 	}
 	// The second poll, at the end of a complete log, is not a cap either.
@@ -431,10 +461,10 @@ func TestJobTrace200ExactlyLimitIsNotCapped(t *testing.T) {
 }
 
 func TestJobTrace206LargeReadIsNotCapped(t *testing.T) {
-	big := bytes.Repeat([]byte("x"), maxTraceBody+10)
+	smallTraceCap(t)
 	c := traceClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusPartialContent)
-		_, _ = w.Write(big)
+		writeX(w, maxTraceBody+10)
 	})
 	if _, _, err := c.JobTrace(context.Background(), testProject, 1, 5); err != nil {
 		t.Fatalf("a Range-capable server continues at the next offset: %v", err)

@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/config"
+	"gitlab.com/codevita-solutions/glabby/internal/config"
 )
 
 // State is the user's choice: "unset" until the first-run question is answered.

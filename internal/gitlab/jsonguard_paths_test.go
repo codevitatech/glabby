@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
 // jsonBomb is far more array elements than any limit allows.

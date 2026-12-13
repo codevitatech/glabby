@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // ListPackagesOptions filters one page of packages. Type is a lower-case
@@ -143,7 +143,7 @@ func (c *client) ListPackages(ctx context.Context, s model.Scope, opt ListPackag
 	}
 	c.typeFieldsMany(ctx, packageSchemaTypes...)
 	build := func() string { return buildPackagesQuery(s.Group, c.fieldFilter(ctx, "Package")) }
-	if err := c.graphqlOptional(ctx, build, vars, &data); err != nil {
+	if err := c.graphqlOptional(ctx, []string{"Package"}, build, vars, &data); err != nil {
 		return model.Page[model.Package]{}, err
 	}
 	scope, kind := data.Project, "project"

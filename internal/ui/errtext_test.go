@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/yagizkambak/glabby/internal/gitlab"
+	"gitlab.com/codevita-solutions/glabby/internal/gitlab"
 )
 
 func TestErrTextApprovalErrorsEndToEnd(t *testing.T) {

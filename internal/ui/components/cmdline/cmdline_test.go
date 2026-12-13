@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/install"
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/install"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 )
 
 func TestLineNoteHasPriority(t *testing.T) {

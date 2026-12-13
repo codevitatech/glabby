@@ -12,21 +12,22 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/poller"
-	"gitlab.com/yagizkambak/glabby/internal/telemetry"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
-	"gitlab.com/yagizkambak/glabby/internal/ui"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/chip"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/form"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/listview"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/modal"
-	"gitlab.com/yagizkambak/glabby/internal/ui/components/table"
-	"gitlab.com/yagizkambak/glabby/internal/ui/filedialog"
-	"gitlab.com/yagizkambak/glabby/internal/ui/textfmt"
-	"gitlab.com/yagizkambak/glabby/internal/ui/theme"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/joblog"
-	"gitlab.com/yagizkambak/glabby/internal/ui/views/pipeline"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/poller"
+	"gitlab.com/codevita-solutions/glabby/internal/telemetry"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/chip"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/form"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/listview"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/modal"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/promptmodal"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/filedialog"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/joblog"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/pipeline"
 )
 
 const (
@@ -135,21 +136,23 @@ func Module() ui.Module {
 
 // View is the project jobs screen.
 type View struct {
-	deps     ui.Deps
-	now      func() time.Time
-	items    []model.ProjectJob
-	tab      tab
-	loaded   bool
-	cur      listview.Cursor
-	frame    int
-	search   listview.Search
-	err      error
-	jobs     []poller.Job
-	jobKey   poller.Key
-	pending  modal.Pending
-	playForm *form.Model
-	playJob  model.ProjectJob
-	dl       filedialog.Dialog
+	deps          ui.Deps
+	now           func() time.Time
+	items         []model.ProjectJob
+	tab           tab
+	loaded        bool
+	cur           listview.Cursor
+	frame         int
+	search        listview.Search
+	err           error
+	jobs          []poller.Job
+	jobKey        poller.Key
+	pending       modal.Pending
+	prompt        *promptmodal.Model
+	promptLoading bool
+	playForm      *form.Model
+	playJob       model.ProjectJob
+	dl            filedialog.Dialog
 }
 
 func newView(d ui.Deps, now func() time.Time) *View {
@@ -174,7 +177,7 @@ func (v *View) Title() string { return "jobs" }
 
 // CapturingInput reports whether the search box, a modal or the play form has focus.
 func (v *View) CapturingInput() bool {
-	return v.search.Active() || v.pending.Active() || v.playForm != nil || v.dl.Active()
+	return v.search.Active() || v.pending.Active() || v.prompt != nil || v.playForm != nil || v.dl.Active()
 }
 
 // Hints lists the keys for the hints bar.
@@ -188,9 +191,11 @@ func (v *View) Hints() []ui.Hint {
 		return []ui.Hint{{Key: "ctrl+a", Label: "+var"}, {Key: "ctrl+s", Label: "play"}, {Key: "esc", Label: "cancel"}}
 	case v.search.Active():
 		return []ui.Hint{{Key: "enter", Label: "apply"}, {Key: "esc", Label: "clear"}}
+	case v.prompt != nil:
+		return v.prompt.Hints()
 	}
 	ro := !v.deps.CanWrite
-	return []ui.Hint{
+	hints := []ui.Hint{
 		{Key: "j/k", Label: "move"},
 		{Key: "1-5", Label: "status"},
 		{Key: "/", Label: "search", Prio: 1},
@@ -201,6 +206,10 @@ func (v *View) Hints() []ui.Hint {
 		{Key: "c", Label: "cancel", Disabled: ro, Prio: 1},
 		{Key: "p", Label: "play", Disabled: ro},
 	}
+	if v.promptAvailable() {
+		hints = append(hints, ui.Hint{Key: "P", Label: "prompt"})
+	}
+	return hints
 }
 
 // Subscriptions returns the single polling job; all tabs share its data.
@@ -281,7 +290,7 @@ func (v *View) selected() (model.ProjectJob, bool) {
 
 // Update handles poller results, ticks and keys.
 func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
-	if v.dl.Update(msg) {
+	if v.dl.Update(msg) || v.prompt.Update(msg) {
 		return v, nil
 	}
 	switch m := msg.(type) {
@@ -301,6 +310,8 @@ func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
 			}
 		}
 		v.cur.Clamp(len(v.visible()))
+	case promptTraceMsg:
+		return v, v.onPromptTrace(m)
 	case poller.ErrMsg:
 		if m.Key == v.key() {
 			v.err = m.Err
@@ -308,21 +319,27 @@ func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
 	case ui.TickMsg:
 		v.frame = m.Frame
 	case tea.KeyMsg:
-		switch {
-		case v.dl.Active():
-			return v, v.dl.Key(m)
-		case v.pending.Active():
-			return v, v.pending.Key(m)
-		case v.playForm != nil:
-			return v, v.playFormKey(m)
-		case v.search.Active():
-			v.searchKey(m)
-			return v, nil
-		default:
-			return v, v.listKey(m)
-		}
+		return v, v.updateKey(m)
 	}
 	return v, nil
+}
+
+func (v *View) updateKey(m tea.KeyMsg) tea.Cmd {
+	switch {
+	case v.dl.Active():
+		return v.dl.Key(m)
+	case v.pending.Active():
+		return v.pending.Key(m)
+	case v.prompt != nil:
+		return v.promptKey(m)
+	case v.playForm != nil:
+		return v.playFormKey(m)
+	case v.search.Active():
+		v.searchKey(m)
+		return nil
+	default:
+		return v.listKey(m)
+	}
 }
 
 func (v *View) listKey(m tea.KeyMsg) tea.Cmd {
@@ -348,6 +365,8 @@ func (v *View) listKey(m tea.KeyMsg) tea.Cmd {
 		return v.startCancel()
 	case "p":
 		return v.startPlay()
+	case "P":
+		return v.openPrompt()
 	case "esc":
 		v.search.Set("")
 		v.cur.Clamp(len(v.visible()))
@@ -650,6 +669,8 @@ func (v *View) View(width, height int) string {
 	switch {
 	case v.dl.Active():
 		return ui.Overlay(out, v.dl.View(width), width, height)
+	case v.prompt != nil:
+		return ui.Overlay(out, v.prompt.View(width, height), width, height)
 	case v.pending.Active():
 		return ui.Overlay(out, v.pending.View(width), width, height)
 	case v.playForm != nil:

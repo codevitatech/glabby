@@ -3,9 +3,9 @@ package joblog
 import (
 	"testing"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest"
 
-	"gitlab.com/yagizkambak/glabby/internal/ui/uitest/viewtest"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/uitest/viewtest"
 )
 
 func TestPasteIsSafe(t *testing.T) {

@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gitlab.com/yagizkambak/glabby/internal/model"
-	"gitlab.com/yagizkambak/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 func getPackage(t *testing.T, introspect string, body func(gqlRequest) string) (model.PackageDetails, []gqlRequest, error) {
