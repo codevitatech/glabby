@@ -55,7 +55,7 @@ glabby, gün boyu açık tuttuğunuz GitLab sayfalarını tek bir terminalde top
 Sisteminize uygun arşivi indirin (linux, darwin, windows; amd64, arm64), `checksums.txt` ile karşılaştırın ve `glabby` ikilisini `PATH` içinde bir yere koyun. v1.1.0 ve sonrasında aşağıdaki bağlantılar indirmeyi sayar (adres ya da başka bir veri saklanmaz, bkz. [PRIVACY.md](PRIVACY.md)) ve dosyaya GitLab'a yönlendirir:
 
 ```bash
-VERSION=1.1.0   # istediğiniz sürüm, başında v olmadan
+VERSION=1.1.1   # istediğiniz sürüm, başında v olmadan
 BASE=https://glabby-insights.codevita.solutions/dl/$VERSION
 curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
 curl -LO "$BASE/checksums.txt"
@@ -66,7 +66,7 @@ sudo install glabby /usr/local/bin/
 
 Bir sürümün dosyaları: `glabby_<sürüm>_linux_{amd64,arm64}.tar.gz`, `glabby_<sürüm>_darwin_{amd64,arm64}.tar.gz`, `glabby_<sürüm>_windows_{amd64,arm64}.zip` ve `checksums.txt`. Aynı dosyalar [release sayfasında](https://gitlab.com/codevita-solutions/glabby/-/releases) da var (oradaki doğrudan bağlantılar sayılmaz). İkililer imzalı değildir; macOS'ta `xattr -d com.apple.quarantine glabby` gerekebilir.
 
-Go ile kurmak için (Go 1.27 gerekir):
+Go ile kurmak için (Go 1.27 gerekir). `go install` sizin Go sürümünüzle derler; glabby'nin eriştiği standart kütüphane açıklarını kapattığı için Go 1.27.5 veya üstünü kullanın (release ikilileri onunla derlenir):
 
 ```bash
 go install gitlab.com/codevita-solutions/glabby/cmd/glabby@latest

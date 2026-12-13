@@ -81,7 +81,7 @@ on, the links below count the download (no address or other data is stored,
 see [PRIVACY.md](PRIVACY.md)) and then redirect to the file on GitLab:
 
 ```bash
-VERSION=1.1.0   # the release you want, without the leading v
+VERSION=1.1.1   # the release you want, without the leading v
 BASE=https://glabby-insights.codevita.solutions/dl/$VERSION
 curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
 curl -LO "$BASE/checksums.txt"
@@ -101,7 +101,9 @@ The binaries are not signed. On macOS, remove the quarantine flag with
 
 ### With Go
 
-Requires Go 1.27.
+Requires Go 1.27. `go install` builds with your own Go, so use Go 1.27.5 or
+newer: it fixes standard-library vulnerabilities that glabby can reach. The
+release binaries are built with it.
 
 ```bash
 go install gitlab.com/codevita-solutions/glabby/cmd/glabby@latest

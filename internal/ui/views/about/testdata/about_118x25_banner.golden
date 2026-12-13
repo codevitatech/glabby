@@ -9,7 +9,7 @@
 │ version     0.5.0-preview  commit abc1234              │ │ context     work                                        │
 │ built with  go1.27.4  linux/amd64                      │ │ server      gitlab.com  19.7.0-pre Enterprise           │
 │ license     Apache-2.0                                 │ │ user        @someone                                    │
-│ copyright   2026 Yağız Küçükkambak                     │ │ token       keyring   api  read and write               │
+│ copyright   2026 CodeVita Solutions                    │ │ token       keyring   api  read and write               │
 └────────────────────────────────────────────────────────┘ └─────────────────────────────────────────────────────────┘
 ┌─ files ────────────────────────────────────────────────┐ ┌─ links ─────────────────────────────────────────────────┐
 │ config      /etc/gl/config.yaml                        │ │ ▌ source     https://gitlab.com/…/glabby                │

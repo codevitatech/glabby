@@ -12,7 +12,7 @@ const Tagline = "a keyboard-first terminal UI for GitLab"
 // against the NOTICE file.
 const (
 	License   = "Apache-2.0"
-	Copyright = "2026 Yağız Küçükkambak"
+	Copyright = "2026 CodeVita Solutions"
 )
 
 // repoURL is the one place that names the repository.

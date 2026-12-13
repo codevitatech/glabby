@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-14
+
+### Changed
+
+- The copyright holder is CodeVita Solutions (NOTICE and the about screen).
+- The README says that `go install` builds with your own Go and recommends
+  Go 1.27.5 or newer; the release binaries are built with it.
+
 ## [1.1.0] - 2026-12-13
 
 ### Changed
@@ -95,5 +103,6 @@ First public release.
 - Server text is cleaned before it is drawn; API answers are bounded in size,
   items and time; copied commands are built from strictly checked names only.
 
+[1.1.1]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.1.1
 [1.1.0]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.1.0
 [1.0.0]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.0.0
