@@ -4,204 +4,241 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>glabby</title>
-<meta name="description" content="glabby is a keyboard-first terminal UI for GitLab: pipelines and their graph, live job logs, merge requests, deployments, packages and container images.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="canonical" href="https://codevita.solutions/glabby/">
+<meta name="description" content="glabby is a keyboard-first terminal UI for GitLab by CodeVita: pipelines and their graph, live job logs, merge requests, deployments, packages and container images.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
+@font-face { font-family: "LEMON MILK"; src: url("assets/fonts/LEMONMILK-Medium.otf") format("opentype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("assets/fonts/manrope-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("assets/fonts/manrope-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("assets/fonts/manrope-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("assets/fonts/manrope-latin-800-normal.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; }
 img { max-width: 100%; }
 [hidden] { display: none !important; }
-/* Layout: one centred 1120px column; hero = claim + install box beside a framed screenshot; the app's own charcoal-orange theme carries the page. */
+
+/* Layout: CodeVita's black ground and flat blocks. A centred 1160px column; hero = LEMON MILK claim with the brand gradient on one line, install box, framed screenshot; one orange standout band for "up in a minute"; CodeVita lockup closes the page. Tokens follow the CodeVita design system (dark is the primary look). */
 :root {
-  --bg: #171321;         /* charcoal, the app's background */
-  --bg-2: #1f1a2b;       /* raised surface */
-  --line: #3a3241;       /* borders */
-  --fg: #ecebef;         /* text */
-  --dim: #9d9ca3;        /* secondary text */
-  --accent: #fc6d26;     /* GitLab orange, the app's accent */
-  --on-accent: #1a0f08;
-  --ctx: #a989f5;        /* the app's context badge */
-  --ok: #62d394; --fail: #f2707a; --run: #6cb2f5;
-  --kbd-bg: #2e2434;
-  --shadow: 0 24px 60px -20px rgba(0,0,0,.6);
-  --f-display: "Outfit", "Avenir Next", "Segoe UI", system-ui, sans-serif;
-  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --surface: #000000;          /* cv-black */
+  --raised: #141414;           /* surface-raised */
+  --hairline: #2e2e2e;
+  --ink: #ffffff;
+  --ink-muted: #a3a3a3;
+  --accent: #e65c19;           /* cv-orange: links and emphasis on black */
+  --accent-fill: #e65c19;
+  --on-accent: #000000;
+  --highlight: #f8d082;        /* cv-yellow */
+  --focus: #f8d082;
+  --grad: linear-gradient(90deg, #b51b75 0%, #e65c19 45%, #f8d082 100%); /* gradient-on-dark */
+  --shot-bg: #171321;          /* the app's own charcoal behind screenshots */
+  --f-display: "LEMON MILK", "Manrope", system-ui, sans-serif;
+  --f-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #faf9fb; --bg-2: #ffffff; --line: #e2dfe6; --fg: #1d1724; --dim: #5f5b66;
-    --accent: #e2591a; --on-accent: #ffffff; --ctx: #6e49cb;
-    --ok: #1f8a51; --fail: #c7303d; --run: #1f6fc4; --kbd-bg: #f0edf3;
-    --shadow: 0 24px 60px -24px rgba(40,20,60,.35);
+    --surface: #ffffff; --raised: #f5f5f3; --hairline: #e0e0e0; --ink: #000000; --ink-muted: #5c5c5c;
+    --accent: #b51b75; --highlight: #640d6b; --focus: #640d6b;
+    --grad: linear-gradient(90deg, #640d6b 0%, #b51b75 45%, #e65c19 100%); /* gradient-on-light */
     color-scheme: light;
   }
 }
 :root[data-theme="light"] {
-  --bg: #faf9fb; --bg-2: #ffffff; --line: #e2dfe6; --fg: #1d1724; --dim: #5f5b66;
-  --accent: #e2591a; --on-accent: #ffffff; --ctx: #6e49cb;
-  --ok: #1f8a51; --fail: #c7303d; --run: #1f6fc4; --kbd-bg: #f0edf3;
-  --shadow: 0 24px 60px -24px rgba(40,20,60,.35);
+  --surface: #ffffff; --raised: #f5f5f3; --hairline: #e0e0e0; --ink: #000000; --ink-muted: #5c5c5c;
+  --accent: #b51b75; --highlight: #640d6b; --focus: #640d6b;
+  --grad: linear-gradient(90deg, #640d6b 0%, #b51b75 45%, #e65c19 100%);
   color-scheme: light;
 }
 
 * { box-sizing: border-box; }
-body { background: var(--bg); color: var(--fg); font: 400 1rem/1.6 var(--f-body); -webkit-font-smoothing: antialiased; }
+body { background: var(--surface); color: var(--ink); font: 400 1rem/1.5 var(--f-body); -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
-h2 { font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.2rem); font-weight: 600; }
-h3 { font-size: 1.1rem; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 500; text-wrap: balance; margin: 0; letter-spacing: 0; }
+h2 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); line-height: 1.2; }
+h3 { font-size: 1.05rem; line-height: 1.3; letter-spacing: .01em; }
 p { margin: 0; }
 code, kbd, pre { font-family: var(--f-mono); }
-kbd { display: inline-block; min-width: 1.6em; padding: .05em .45em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--kbd-bg); font-size: .85em; text-align: center; line-height: 1.5; color: var(--fg); }
-.eyebrow { font-family: var(--f-mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+kbd { display: inline-block; min-width: 1.6em; padding: .05em .45em; border: 1px solid var(--hairline); border-bottom-width: 2px; border-radius: 4px; background: var(--raised); font-size: .82em; text-align: center; line-height: 1.5; color: var(--ink); }
+.label { font: 700 .75rem/1.33 var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
 
-/* logo per theme */
-.logo-light { display: none; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .logo-dark { display: none; } :root:not([data-theme="dark"]) .logo-light { display: block; } }
-:root[data-theme="light"] .logo-dark { display: none; }
-:root[data-theme="light"] .logo-light { display: block; }
+/* per-theme images */
+.on-light { display: none; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .on-dark { display: none; } :root:not([data-theme="dark"]) .on-light { display: block; } }
+:root[data-theme="light"] .on-dark { display: none; }
+:root[data-theme="light"] .on-light { display: block; }
 
 /* header */
-header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--hairline); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; }
-.bar img { height: 26px; width: auto; }
-nav { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; font-size: .95rem; }
-nav a { text-decoration: none; color: var(--dim); }
-nav a:hover { color: var(--fg); }
-nav .ext { color: var(--fg); }
-@media (max-width: 640px) { nav .opt { display: none; } }
+.brand { display: flex; align-items: center; gap: 14px; text-decoration: none; }
+.brand img { height: 26px; width: auto; }
+.by { display: flex; align-items: center; gap: 8px; padding-left: 14px; border-left: 1px solid var(--hairline); font: 500 .7rem var(--f-display); letter-spacing: .04em; color: var(--ink-muted); }
+.by img { height: 13px; width: auto; }
+nav { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; font-size: .92rem; font-weight: 600; }
+nav a { text-decoration: none; color: var(--ink-muted); }
+nav a:hover { color: var(--ink); }
+nav .ext { color: var(--ink); }
+@media (max-width: 720px) { nav .opt { display: none; } .by span { display: none; } .by img { height: 11px; } }
+
+/* news band */
+.news { background: var(--raised); border-bottom: 1px solid var(--hairline); font-size: .9rem; }
+.news .wrap { padding-block: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.news strong { font: 500 .78rem var(--f-display); letter-spacing: .04em; color: var(--highlight); }
+.news a { color: var(--accent); text-underline-offset: 3px; }
 
 /* hero */
-.hero { padding-block: 64px 40px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; }
-.hero h1 { font-size: clamp(2.3rem, 1.6rem + 2.8vw, 3.6rem); font-weight: 700; line-height: 1.05; }
-.hero h1 em { font-style: normal; color: var(--accent); }
-.hero .lede { margin-top: 18px; color: var(--dim); font-size: 1.08rem; max-width: 34em; }
-.cta { margin-top: 28px; display: flex; gap: 12px; flex-wrap: wrap; }
-.btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 8px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); font-size: .95rem; }
-.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.btn:hover { border-color: var(--accent); }
-.meta { margin-top: 14px; font-size: .85rem; color: var(--dim); font-family: var(--f-mono); }
-.shot { border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--line); background: #171321; }
+.hero { padding-block: 72px 56px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+.hero h1 { font-size: clamp(2.2rem, 1.4rem + 3vw, 3.9rem); line-height: 1.06; margin-top: 16px; }
+.hero h1 .g { display: block; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lede { margin-top: 22px; color: var(--ink-muted); font-size: 1.125rem; line-height: 1.55; max-width: 34em; }
+.cta { margin-top: 30px; display: flex; gap: 12px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 8px; font-weight: 700; text-decoration: none; border: 1px solid var(--hairline); font-size: .95rem; }
+.btn.primary { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
+.btn:hover { border-color: var(--ink); }
+.meta { margin-top: 14px; font-size: .84rem; color: var(--ink-muted); display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.meta span { white-space: nowrap; }
+.shot { border-radius: 16px; overflow: hidden; border: 1px solid var(--hairline); background: var(--shot-bg); }
 .shot img { display: block; width: 100%; height: auto; }
-@media (max-width: 900px) { .hero { grid-template-columns: 1fr; padding-block: 40px 24px; gap: 32px; } }
+@media (max-width: 920px) { .hero { grid-template-columns: minmax(0, 1fr); padding-block: 44px 28px; gap: 36px; } }
 
 /* install box */
-.install { margin-top: 28px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); overflow: hidden; }
-.tabs { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; }
-.tabs button { font: 500 .85rem var(--f-mono); color: var(--dim); background: none; border: 0; padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
-.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
-.cmd { display: flex; align-items: flex-start; gap: 10px; padding: 14px; }
-.cmd pre { margin: 0; flex: 1; min-width: 0; overflow-x: auto; font-size: .85rem; line-height: 1.7; }
+.install { margin-top: 28px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--raised); overflow: hidden; min-width: 0; }
+.tabbar { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--hairline); padding-right: 10px; }
+.tabs { display: flex; min-width: 0; overflow-x: auto; }
+.tabs button { font: 600 .82rem var(--f-body); color: var(--ink-muted); background: none; border: 0; padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent-fill); }
+.cmd { padding: 14px 16px; }
+.cmd pre { margin: 0; min-width: 0; font-size: .84rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cmd pre .p { color: var(--accent); user-select: none; }
-.cmd pre .c { color: var(--dim); }
-.copy { flex: none; font: 500 .75rem var(--f-mono); color: var(--dim); background: var(--kbd-bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
-.copy:hover { color: var(--fg); }
+.cmd pre .c { color: var(--ink-muted); }
+.cmd pre .nb { white-space: nowrap; }
+.copy { flex: none; margin-left: auto; font: 600 .74rem var(--f-body); color: var(--ink-muted); background: var(--surface); border: 1px solid var(--hairline); border-radius: 4px; padding: 5px 9px; cursor: pointer; }
+.copy:hover { color: var(--ink); }
 
 /* sections */
-section { padding-block: 72px; border-top: 1px solid var(--line); }
-.head { display: grid; gap: 10px; max-width: 46em; margin-bottom: 36px; }
-.head p { color: var(--dim); }
+section { padding-block: 80px; border-top: 1px solid var(--hairline); }
+.head { display: grid; gap: 12px; max-width: 46em; margin-bottom: 40px; }
+.head p { color: var(--ink-muted); }
 
 /* highlights */
-.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 36px; }
-.feat { display: grid; gap: 8px; align-content: start; }
-.feat p { color: var(--dim); font-size: .97rem; }
-.feat .keys { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
-@media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); border-radius: 16px; overflow: hidden; }
+.feat { display: grid; gap: 10px; align-content: start; padding: 28px; background: var(--surface); }
+.feat p { color: var(--ink-muted); font-size: .96rem; }
+.feat .keys { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+@media (max-width: 920px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 580px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* tour */
-.tour { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 40px; align-items: start; }
+.tour { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 44px; align-items: start; }
 .steps { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
-.steps button { width: 100%; text-align: left; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: baseline; padding: 14px 16px; background: none; border: 1px solid transparent; border-radius: 10px; color: var(--fg); cursor: pointer; font: inherit; }
-.steps button:hover { background: var(--bg-2); }
-.steps button[aria-selected="true"] { background: var(--bg-2); border-color: var(--line); }
+.steps button { width: 100%; text-align: left; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: baseline; padding: 14px 16px; background: none; border: 1px solid transparent; border-radius: 8px; color: var(--ink); cursor: pointer; font: inherit; }
+.steps button:hover { background: var(--raised); }
+.steps button[aria-selected="true"] { background: var(--raised); border-color: var(--hairline); box-shadow: inset 3px 0 0 var(--accent-fill); }
 .steps .k { grid-row: span 2; }
-.steps .t { font-weight: 600; font-family: var(--f-display); }
-.steps .d { color: var(--dim); font-size: .92rem; grid-column: 2; }
-@media (max-width: 900px) { .tour { grid-template-columns: 1fr; } }
+.steps .t { font: 500 .92rem var(--f-display); letter-spacing: .01em; }
+.steps .d { color: var(--ink-muted); font-size: .9rem; grid-column: 2; }
+@media (max-width: 920px) { .tour { grid-template-columns: minmax(0, 1fr); } }
 
 /* screens table */
-.screens { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
-table { border-collapse: collapse; width: 100%; font-size: .94rem; min-width: 560px; }
-th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.screens { overflow-x: auto; border: 1px solid var(--hairline); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: .93rem; min-width: 560px; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
 tr:last-child td { border-bottom: 0; }
-th { font: 600 .75rem var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); background: var(--bg-2); }
-td:first-child { font-weight: 600; white-space: nowrap; }
-td code { color: var(--ctx); white-space: nowrap; }
-td:last-child { color: var(--dim); }
+th { font: 700 .72rem var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); background: var(--raised); }
+td:first-child { font-weight: 700; white-space: nowrap; }
+td code { color: var(--accent); white-space: nowrap; }
+td:last-child { color: var(--ink-muted); }
 
-/* trust */
-.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px; }
-.two ul { margin: 12px 0 0; padding-left: 1.1em; color: var(--dim); display: grid; gap: 6px; }
-.two li::marker { color: var(--accent); }
-@media (max-width: 720px) { .two { grid-template-columns: 1fr; } }
+/* standout band: the one orange block */
+.band { background: var(--accent-fill); color: var(--on-accent); border-top: 0; }
+.band .label { color: var(--on-accent); }
+.band .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }
+.band h2 { margin-top: 12px; }
+.band .install { background: #000000; border-color: #000000; color: #ffffff; }
+.band .install pre .p { color: #e65c19; }
+.band p.note { margin-top: 14px; }
+.band code { font-size: .9em; }
+.band ul { margin: 14px 0 0; padding-left: 1.1em; display: grid; gap: 8px; }
+.band li::marker { color: var(--on-accent); }
+@media (max-width: 760px) { .band .two { grid-template-columns: minmax(0, 1fr); } }
 
 /* footer */
-footer { border-top: 1px solid var(--line); padding-block: 36px 48px; color: var(--dim); font-size: .88rem; }
-.foot { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
-.foot img { height: 22px; width: auto; margin-bottom: 10px; }
-.foot nav { gap: 18px; }
-.legal { margin-top: 18px; max-width: 60em; }
-.author { margin-top: 6px; }
-.author a { color: var(--fg); text-decoration-color: var(--accent); text-underline-offset: 3px; }
+footer { border-top: 1px solid var(--hairline); padding-block: 48px 56px; color: var(--ink-muted); font-size: .88rem; }
+.foot { display: flex; justify-content: space-between; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
+.foot .lockup img { height: 40px; width: auto; }
+.foot .about { margin-top: 16px; max-width: 30em; color: var(--ink); }
+.foot .contact { margin-top: 10px; display: flex; gap: 16px; flex-wrap: wrap; }
+.foot .contact a { color: var(--accent); text-underline-offset: 3px; }
+.foot nav { gap: 18px; font-weight: 600; }
+.legal { margin-top: 28px; max-width: 64em; }
 
 @media (prefers-reduced-motion: no-preference) {
   .shot img { transition: opacity .25s ease; }
 }
 </style>
-
-<meta property="og:title" content="glabby">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<meta property="og:title" content="glabby by CodeVita">
 <meta property="og:description" content="A keyboard-first terminal UI for GitLab.">
-<meta property="og:image" content="assets/graph.png">
+<meta property="og:image" content="https://codevita.solutions/glabby/assets/graph.png">
 </head>
 <body>
 <header>
   <div class="wrap bar">
-    <a href="#top" aria-label="glabby home">
-      <img class="logo-dark" src="assets/glabby-logotype-white.png" alt="glabby">
-      <img class="logo-light" src="assets/glabby-logotype-black.png" alt="glabby">
+    <a class="brand" href="#top" aria-label="glabby home">
+      <img class="on-dark" src="assets/glabby-logotype-white.png" alt="glabby">
+      <img class="on-light" src="assets/glabby-logotype-black.png" alt="glabby">
+      <span class="by"><span>BY</span><img class="on-dark" src="assets/codevita-wordmark-white.svg" alt="CodeVita"><img class="on-light" src="assets/codevita-wordmark-black.svg" alt="CodeVita"></span>
     </a>
     <nav aria-label="Main">
       <a class="opt" href="#features">Features</a>
       <a class="opt" href="#install">Install</a>
-      <a class="opt" href="https://gitlab.com/yagizkambak/glabby/-/wikis/home">Docs</a>
-      <a class="ext" href="https://gitlab.com/yagizkambak/glabby">GitLab</a>
-      <a class="ext" href="https://github.com/yagizkambak/glabby">GitHub</a>
+      <a class="opt" href="https://gitlab.com/codevita-solutions/glabby/-/wikis/home">Docs</a>
+      <a class="ext" href="https://gitlab.com/codevita-solutions/glabby">GitLab</a>
+      <a class="ext" href="https://github.com/codevitatech/glabby">GitHub</a>
     </nav>
   </div>
 </header>
 
+<div class="news">
+  <div class="wrap">
+    <strong>NOW PART OF CODEVITA</strong>
+    <span>glabby has a new home. Source at <a href="https://gitlab.com/codevita-solutions/glabby">gitlab.com/codevita-solutions/glabby</a>; v1.1.0 is out.</span>
+  </div>
+</div>
+
 <main id="top">
   <div class="wrap hero">
     <div>
-      <p class="eyebrow">Open source · Apache 2.0</p>
-      <h1 style="margin-top:12px">GitLab, in your terminal. <em>Keyboard first.</em></h1>
+      <p class="label">Open source · Apache 2.0</p>
+      <h1>GitLab, in your terminal. <span class="g">Keyboard first.</span></h1>
       <p class="lede">Pipelines and their graph, live job logs, merge requests, deployments, packages and container images in one terminal. Read them and act on them without reaching for the mouse.</p>
       <div class="cta">
-        <a class="btn primary" href="https://gitlab.com/yagizkambak/glabby/-/releases">Download v1.0.0</a>
-        <a class="btn" href="https://gitlab.com/yagizkambak/glabby">View source</a>
+        <a class="btn primary" href="https://gitlab.com/codevita-solutions/glabby/-/releases">Download v1.1.0</a>
+        <a class="btn" href="https://gitlab.com/codevita-solutions/glabby">View source</a>
       </div>
       <div class="install" id="install-box">
+        <div class="tabbar">
         <div class="tabs" role="tablist" aria-label="Install method">
           <button role="tab" id="tab-go" aria-selected="true" data-cmd="go">go install</button>
           <button role="tab" id="tab-bin" aria-selected="false" data-cmd="bin">binary</button>
           <button role="tab" id="tab-docker" aria-selected="false" data-cmd="docker">docker</button>
         </div>
+        <button class="copy" id="copy-btn" type="button">copy</button>
+        </div>
         <div class="cmd">
           <pre id="cmd-text"></pre>
-          <button class="copy" id="copy-btn" type="button">copy</button>
         </div>
       </div>
-      <p class="meta">Linux · macOS · Windows &nbsp;·&nbsp; amd64 · arm64 &nbsp;·&nbsp; gitlab.com and self-managed</p>
+      <p class="meta"><span>Linux · macOS · Windows</span> <span>amd64 · arm64</span> <span>gitlab.com and self-managed GitLab</span></p>
     </div>
     <div class="shot"><img id="hero-shot" src="assets/graph.png" alt="glabby showing a failed pipeline: stages, the failed unit job, its timeline and details" width="1736" height="1060"></div>
   </div>
@@ -209,7 +246,7 @@ footer { border-top: 1px solid var(--line); padding-block: 36px 48px; color: var
   <section id="features">
     <div class="wrap">
       <div class="head">
-        <p class="eyebrow">Why glabby</p>
+        <p class="label">Why glabby</p>
         <h2>Built for the pages you keep open all day</h2>
       </div>
       <div class="grid">
@@ -251,7 +288,7 @@ footer { border-top: 1px solid var(--line); padding-block: 36px 48px; color: var
     <div class="wrap tour">
       <div>
         <div class="head" style="margin-bottom:20px">
-          <p class="eyebrow">From list to log</p>
+          <p class="label">From list to log</p>
           <h2>Two keys to the failing line</h2>
         </div>
         <ol class="steps" role="tablist" aria-label="Screens">
@@ -268,7 +305,7 @@ footer { border-top: 1px solid var(--line); padding-block: 36px 48px; color: var
   <section id="screens">
     <div class="wrap">
       <div class="head">
-        <p class="eyebrow">Screens</p>
+        <p class="label">Screens</p>
         <h2>Everything a project runs on</h2>
       </div>
       <div class="screens">
@@ -280,7 +317,7 @@ footer { border-top: 1px solid var(--line); padding-block: 36px 48px; color: var
             <tr><td>Environments</td><td><code>:env</code></td><td>Latest deployments; approve, reject, roll back, stop</td></tr>
             <tr><td>Jobs</td><td><code>:j</code></td><td>The last 100 jobs by status; retry, cancel, play, download artifacts</td></tr>
             <tr><td>Schedules</td><td><code>:sch</code></td><td>Readable cron and a countdown; run now, switch on and off</td></tr>
-            <tr><td>Runners</td><td><code>:rn</code></td><td>Project and group runners and their jobs; pause and resume</td></tr>
+            <tr><td>Runners</td><td><code>:rn</code></td><td>Project, group and instance runners and their jobs; pause and resume</td></tr>
             <tr><td>Packages</td><td><code>:pkg</code></td><td>Versions, files, checksums, install commands, downloads</td></tr>
             <tr><td>Container images</td><td><code>:cr</code></td><td>Repositories and tags; copy <code>docker pull</code> by tag or digest</td></tr>
             <tr><td>Themes</td><td><code>:theme</code></td><td>18 colour themes with live preview, one of them colour-blind safe</td></tr>
@@ -290,21 +327,21 @@ footer { border-top: 1px solid var(--line); padding-block: 36px 48px; color: var
     </div>
   </section>
 
-  <section id="install">
+  <section id="install" class="band">
     <div class="wrap two">
       <div>
-        <p class="eyebrow">Get started</p>
-        <h2 style="margin-top:10px">Up in a minute</h2>
+        <p class="label">Get started</p>
+        <h2>Up in a minute</h2>
         <div class="install">
           <div class="cmd"><pre><span class="p">$ </span>glabby config set-context work --host gitlab.com --project group/project
 <span class="p">$ </span>printf '%s\n' "$TOKEN" | glabby config set-token work
 <span class="p">$ </span>glabby</pre></div>
         </div>
-        <p style="margin-top:14px;color:var(--dim)">Use a personal access token with <code>read_api</code> for read-only or <code>api</code> to act. glabby can also use <code>GITLAB_TOKEN</code> or your <code>glab</code> login.</p>
+        <p class="note">Use a personal access token with <code>read_api</code> for read-only or <code>api</code> to act. glabby can also use <code>GITLAB_TOKEN</code> or your <code>glab</code> login.</p>
       </div>
       <div>
-        <p class="eyebrow">Safe by default</p>
-        <h2 style="margin-top:10px">Your token stays yours</h2>
+        <p class="label">Safe by default</p>
+        <h2>Your token stays yours</h2>
         <ul>
           <li>The token is read from standard input or the system keyring, never from the command line, and never written to logs or errors.</li>
           <li>Job logs and names are sanitised before they are drawn, so they cannot send escape sequences to your terminal.</li>
@@ -319,27 +356,30 @@ footer { border-top: 1px solid var(--line); padding-block: 36px 48px; color: var
   <div class="wrap">
     <div class="foot">
       <div>
-        <img class="logo-dark" src="assets/glabby-logotype-white.png" alt="glabby">
-        <img class="logo-light" src="assets/glabby-logotype-black.png" alt="glabby">
-        <p>A keyboard-first terminal UI for GitLab.</p>
-        <p class="author">Made by <a href="https://yagizkambak.github.io">Yağız Küçükkambak</a> · <a href="https://www.linkedin.com/in/yagizkambak">LinkedIn</a></p>
+        <a class="lockup" href="https://codevita.solutions" aria-label="CodeVita">
+          <img class="on-dark" src="assets/codevita-lockup-plain-white.svg" alt="CodeVita">
+          <img class="on-light" src="assets/codevita-lockup-plain-black.svg" alt="CodeVita">
+        </a>
+        <p class="about">glabby is an open-source project by CodeVita, a technology consulting company with DevOps at its core.</p>
+        <p class="contact"><a href="https://codevita.solutions">Website</a><a href="https://www.linkedin.com/company/codevita-solutions">LinkedIn</a><a href="https://instagram.com/codevita.solutions/">Instagram</a><a href="https://x.com/codevitatech">X</a><span>info@codevita.solutions</span></p>
       </div>
       <nav aria-label="Footer">
-        <a href="https://gitlab.com/yagizkambak/glabby/-/releases">Releases</a>
-        <a href="https://gitlab.com/yagizkambak/glabby/-/wikis/home">Docs</a>
-        <a href="https://gitlab.com/yagizkambak/glabby/-/issues">Issues</a>
-        <a href="https://gitlab.com/yagizkambak/glabby/-/blob/main/SECURITY.md">Security</a>
-        <a href="https://github.com/yagizkambak/glabby">GitHub mirror</a>
+        <a href="https://gitlab.com/codevita-solutions/glabby/-/releases">Releases</a>
+        <a href="https://gitlab.com/codevita-solutions/glabby/-/wikis/home">Docs</a>
+        <a href="https://gitlab.com/codevita-solutions/glabby/-/issues">Issues</a>
+        <a href="https://gitlab.com/codevita-solutions/glabby/-/blob/main/SECURITY.md">Security</a>
+        <a href="https://gitlab.com/codevita-solutions/glabby/-/blob/main/PRIVACY.md">Privacy</a>
+        <a href="https://github.com/codevitatech/glabby">GitHub mirror</a>
       </nav>
     </div>
-    <p class="legal">© 2026 Yağız Küçükkambak · Apache License 2.0. glabby is an independent project and is not affiliated with, endorsed by or sponsored by GitLab Inc. GitLab is a trademark of GitLab Inc.</p>
+    <p class="legal">© 2026 CodeVita Solutions · Apache License 2.0. glabby is an independent project and is not affiliated with, endorsed by or sponsored by GitLab Inc. GitLab is a trademark of GitLab Inc.</p>
   </div>
 </footer>
 
 <script>
 (function () {
   var cmds = {
-    go: '<span class="p">$ </span>go install gitlab.com/yagizkambak/glabby/cmd/glabby@latest',
+    go: '<span class="p">$ </span>go install \\\n    gitlab.com/<span class="nb">codevita-solutions</span>/<wbr>glabby/<wbr>cmd/<wbr>glabby@latest',
     bin: '<span class="c"># download the archive for your system from the releases page</span>\n<span class="p">$ </span>sha256sum --ignore-missing -c checksums.txt\n<span class="p">$ </span>tar xzf glabby_*_linux_amd64.tar.gz glabby\n<span class="p">$ </span>sudo install glabby /usr/local/bin/',
     docker: '<span class="p">$ </span>docker build -t glabby .\n<span class="p">$ </span>docker run -it --rm -e GITLAB_TOKEN \\\n    -v ~/.config/glabby:/home/app/.config/glabby:ro glabby'
   };
