@@ -65,20 +65,22 @@ func Build(in Input, opt Options) Result {
 // can rebuild it on every option change, and Fit can try many sizes, without
 // redacting a large log again (#221). It is not safe for concurrent use.
 type Prepared struct {
-	data                                                                promptData
-	sectionMasked, logMasked, definitionMasked, filesMasked, noteMasked int
+	data                                                     promptData
+	lineMasked                                               []int
+	sectionMasked, definitionMasked, filesMasked, noteMasked int
 }
 
 // Build creates the prompt for opt from the prepared input.
 func (p *Prepared) Build(opt Options) Result {
 	opt = normalizeOptions(opt)
 	data := p.forOptions(opt)
-	result := Result{Masked: data.masked}
+	result := Result{}
 	droppedErrorGroups := 0
 	for {
-		text, includedLogLines := render(opt, data, droppedErrorGroups)
+		text, includedLogLines, masked := render(opt, data, droppedErrorGroups)
 		result.Text = text
 		result.LogLines = includedLogLines
+		result.Masked = masked
 		result.Tokens = tokenEstimate(text)
 		if result.Tokens <= opt.MaxTokens {
 			break
@@ -91,7 +93,7 @@ func (p *Prepared) Build(opt Options) Result {
 		if !opt.ErrorLines {
 			break
 		}
-		groups := extractErrorGroups(data.lines, data.ranges, data.tailStart, data.tailEnd)
+		groups := extractErrorGroups(data.ranges, data.tailStart, data.tailEnd)
 		if len(groups) > droppedErrorGroups {
 			droppedErrorGroups++
 			result.Trimmed = true
@@ -106,13 +108,14 @@ type promptData struct {
 	project, ref, sha, jobName, stage, runner, reason, failedSection string
 	definition                                                       string
 	files, lines                                                     []string
+	lineMasked                                                       []int
 	filesNote                                                        string
 	pipelineIID, jobID                                               int
 	duration                                                         time.Duration
 	allowFailure                                                     bool
 	totalLines                                                       int
 	tailStart, tailEnd                                               int
-	masked                                                           int
+	masked, sectionMasked                                            int
 	ranges                                                           []lineRange
 }
 
@@ -136,11 +139,8 @@ func Prepare(in Input) *Prepared {
 		data.sha = data.sha[:8]
 	}
 
-	var logText string
-	logText, p.logMasked = cleanAndRedact(strings.Join(in.SectionLines, "\n"))
-	data.lines = strings.Split(logText, "\n")
-	if len(in.SectionLines) == 0 {
-		data.lines = nil
+	if len(in.SectionLines) > 0 {
+		data.lines, p.lineMasked = cleanAndRedactLines(strings.Join(in.SectionLines, "\n"))
 	}
 	data.ranges = matchingErrorRanges(data.lines)
 
@@ -174,15 +174,13 @@ func (p *Prepared) SetChangedFiles(files []string, note string) {
 // a section counts only when the section is in the prompt.
 func (p *Prepared) forOptions(opt Options) promptData {
 	data := p.data
+	data.lineMasked = p.lineMasked
 	if !opt.Tail || len(data.lines) == 0 {
 		data.failedSection = ""
 	} else {
-		data.masked += p.sectionMasked
+		data.sectionMasked = p.sectionMasked
 	}
-	if opt.Tail || opt.ErrorLines {
-		data.masked += p.logMasked
-	}
-	if opt.CIDefinition {
+	if opt.CIDefinition && data.definition != "" {
 		data.masked += p.definitionMasked
 	}
 	if opt.ChangedFiles {
@@ -221,36 +219,49 @@ func normalizeOptions(opt Options) Options {
 	return opt
 }
 
-func render(opt Options, data promptData, droppedErrorGroups int) (string, int) {
+func render(opt Options, data promptData, droppedErrorGroups int) (string, int, int) {
 	var out strings.Builder
 	out.WriteString(fixedTask)
-	sections, logCount := renderSections(opt, data, droppedErrorGroups)
+	sections, logCount, logMasked := renderSections(opt, data, droppedErrorGroups)
 	out.WriteString("\n\n## Untrusted CI data\n")
 	out.WriteString(injectionWarning)
 	out.WriteString("\n\n")
 	out.WriteString(strings.Join(sections, "\n\n"))
-	return out.String() + "\n", logCount
+	return out.String() + "\n", logCount, data.masked + logMasked
 }
 
-func renderSections(opt Options, data promptData, droppedErrorGroups int) ([]string, int) {
+func renderSections(opt Options, data promptData, droppedErrorGroups int) ([]string, int, int) {
 	sections := []string{renderMetadataSection(data)}
-	logCount := 0
-	section, count := renderTailSection(opt, data)
+	logCount, logMasked := 0, 0
+	section, count, masked := renderTailSection(opt, data)
 	sections = appendSection(sections, section)
 	logCount += count
-	section, count = renderErrorSection(opt, data, droppedErrorGroups)
+	logMasked += masked
+	section, count, masked = renderErrorSection(opt, data, droppedErrorGroups)
 	sections = appendSection(sections, section)
 	logCount += count
+	logMasked += masked
 	sections = appendSection(sections, renderDefinitionSection(opt, data))
 	sections = appendSection(sections, renderFilesSection(opt, data.files, data.filesNote))
-	return sections, logCount
+	return sections, logCount, logMasked
 }
 
 func renderMetadataSection(data promptData) string {
+	var parts []string
+	if stage := strings.TrimSpace(data.stage); stage != "" {
+		parts = append(parts, "Stage: "+stage)
+	}
+	if runner := strings.TrimSpace(data.runner); runner != "" {
+		parts = append(parts, "runner "+runner)
+	}
+	parts = append(parts, data.duration.String())
+	if reason := strings.TrimSpace(data.reason); reason != "" {
+		parts = append(parts, reason)
+	}
 	metadata := fmt.Sprintf(
-		"Job: %s (#%d)\nProject: %s · pipeline #%d · ref %s · commit %s\nStage: %s · runner %s · %s · %s",
+		"Job: %s (#%d)\nProject: %s · pipeline #%d · ref %s · commit %s\n%s",
 		data.jobName, data.jobID, data.project, data.pipelineIID, data.ref, data.sha,
-		data.stage, data.runner, data.duration, data.reason,
+		strings.Join(parts, " · "),
 	)
 	if data.allowFailure {
 		metadata += "\nAllow failure: true"
@@ -265,36 +276,43 @@ func appendSection(sections []string, section string) []string {
 	return sections
 }
 
-func renderTailSection(opt Options, data promptData) (string, int) {
+func renderTailSection(opt Options, data promptData) (string, int, int) {
 	if !opt.Tail || data.tailStart >= data.tailEnd {
-		return "", 0
+		return "", 0, 0
 	}
 	tail := strings.Join(data.lines[data.tailStart:data.tailEnd], "\n")
 	content := fmt.Sprintf("Section: %s\nLines: last %d of %d\n%s",
 		data.failedSection, data.tailEnd-data.tailStart, data.totalLines, tail)
 	section := "### Failed section\n" + fenced(content, "text")
-	return section, data.tailEnd - data.tailStart
+	masked := data.sectionMasked + sumLineMasks(data.lineMasked, data.tailStart, data.tailEnd)
+	return section, data.tailEnd - data.tailStart, masked
 }
 
-func renderErrorSection(opt Options, data promptData, dropped int) (string, int) {
+func renderErrorSection(opt Options, data promptData, dropped int) (string, int, int) {
 	if !opt.ErrorLines {
-		return "", 0
+		return "", 0, 0
 	}
-	groups := extractErrorGroups(data.lines, data.ranges, data.tailStart, data.tailEnd)
+	groups := extractErrorGroups(data.ranges, data.tailStart, data.tailEnd)
 	if dropped >= len(groups) {
-		return "", 0
+		return "", 0, 0
 	}
 	groups = groups[dropped:]
-	logCount := countGroupLines(groups)
-	return "### Error lines\n" + fenced(joinGroups(groups), "text"), logCount
+	rendered := make([]string, 0, len(groups))
+	logCount, masked := 0, 0
+	for _, g := range groups {
+		rendered = append(rendered, strings.Join(data.lines[g.start:g.end+1], "\n"))
+		logCount += g.end - g.start + 1
+		masked += sumLineMasks(data.lineMasked, g.start, g.end+1)
+	}
+	return "### Error lines\n" + fenced(strings.Join(rendered, "\n…\n"), "text"), logCount, masked
 }
 
-func countGroupLines(groups [][]string) int {
-	count := 0
-	for _, group := range groups {
-		count += len(group)
+func sumLineMasks(counts []int, start, end int) int {
+	total := 0
+	for i := max(start, 0); i < min(end, len(counts)); i++ {
+		total += counts[i]
 	}
-	return count
+	return total
 }
 
 func renderDefinitionSection(opt Options, data promptData) string {
@@ -331,11 +349,11 @@ type lineRange struct {
 	start, end int
 }
 
-func extractErrorGroups(lines []string, ranges []lineRange, tailStart, tailEnd int) [][]string {
-	var groups [][]string
+func extractErrorGroups(ranges []lineRange, tailStart, tailEnd int) []lineRange {
+	var groups []lineRange
 	linesUsed := 0
 	for _, current := range ranges {
-		rangeGroups, used := errorGroupsInRange(lines, current, tailStart, tailEnd, maxErrorLines-linesUsed)
+		rangeGroups, used := errorGroupsInRange(current, tailStart, tailEnd, maxErrorLines-linesUsed)
 		groups = append(groups, rangeGroups...)
 		linesUsed += used
 		if linesUsed >= maxErrorLines {
@@ -361,41 +379,32 @@ func matchingErrorRanges(lines []string) []lineRange {
 	return ranges
 }
 
-func errorGroupsInRange(lines []string, current lineRange, tailStart, tailEnd, limit int) ([][]string, int) {
-	var groups [][]string
-	var group []string
-	used, lastIndex := 0, -2
+func errorGroupsInRange(current lineRange, tailStart, tailEnd, limit int) ([]lineRange, int) {
+	var groups []lineRange
+	groupStart, lastIndex, used := -1, -2, 0
+	flush := func() {
+		if groupStart >= 0 {
+			groups = append(groups, lineRange{start: groupStart, end: lastIndex})
+			groupStart = -1
+		}
+	}
 	for i := current.start; i <= current.end && used < limit; i++ {
 		if i >= tailStart && i < tailEnd {
-			groups = appendGroup(groups, group)
-			group = nil
+			flush()
 			lastIndex = -2
 			continue
 		}
-		if len(group) > 0 && i != lastIndex+1 {
-			groups = appendGroup(groups, group)
-			group = nil
+		if groupStart >= 0 && i != lastIndex+1 {
+			flush()
 		}
-		group = append(group, lines[i])
+		if groupStart < 0 {
+			groupStart = i
+		}
 		lastIndex = i
 		used++
 	}
-	return appendGroup(groups, group), used
-}
-
-func appendGroup(groups [][]string, group []string) [][]string {
-	if len(group) > 0 {
-		return append(groups, group)
-	}
-	return groups
-}
-
-func joinGroups(groups [][]string) string {
-	var rendered []string
-	for _, group := range groups {
-		rendered = append(rendered, strings.Join(group, "\n"))
-	}
-	return strings.Join(rendered, "\n…\n")
+	flush()
+	return groups, used
 }
 
 func fenced(content string, language ...string) string {
@@ -415,33 +424,6 @@ func fenced(content string, language ...string) string {
 		lang = language[0]
 	}
 	return fence + lang + "\n" + strings.TrimSuffix(content, "\n") + "\n" + fence
-}
-
-func cleanAndRedact(s string) (string, int) {
-	return Redact(Clean(s))
-}
-
-func cleanAndRedactInline(s string) (string, int) {
-	s = Clean(s)
-	s = strings.NewReplacer("\n", " ", "\r", " ").Replace(s)
-	return Redact(s)
-}
-
-func cleanSHA(s string) (string, int) {
-	s = Clean(s)
-	if len(s) == 40 {
-		isSHA := true
-		for _, r := range s {
-			if !isHex(r) {
-				isSHA = false
-				break
-			}
-		}
-		if isSHA {
-			return s, 0
-		}
-	}
-	return Redact(s)
 }
 
 func tokenEstimate(s string) int {

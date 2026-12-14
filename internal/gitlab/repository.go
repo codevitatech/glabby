@@ -19,6 +19,29 @@ const (
 	maxCommitChangedFiles        = 200
 )
 
+type restProjectCIConfig struct {
+	CIConfigPath string `json:"ci_config_path"`
+}
+
+// ProjectCIConfigPath returns the value as the server sent it. It is untrusted
+// text: a caller shows it cleaned, and reads a file only when the value is
+// already clean and is a plain path.
+func (c *client) ProjectCIConfigPath(ctx context.Context, project string) (string, error) {
+	endpoint := fmt.Sprintf("projects/%s", gl.PathEscape(project))
+	req, err := c.rest.NewRequest(http.MethodGet, endpoint, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return "", otherReadError("project ci config path", 0, err)
+	}
+	var raw *restProjectCIConfig
+	if _, err := c.rest.Do(req, &raw); err != nil {
+		return "", otherReadError("project ci config path", 0, err)
+	}
+	if raw == nil {
+		return "", invalidResponse("project ci config path")
+	}
+	return raw.CIConfigPath, nil
+}
+
 func (c *client) RepositoryFile(ctx context.Context, project, path, ref string, limit int64) ([]byte, error) {
 	if limit <= 0 || limit > maxRepositoryFileBytes {
 		limit = maxRepositoryFileBytes

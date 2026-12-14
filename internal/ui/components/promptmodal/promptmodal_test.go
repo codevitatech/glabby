@@ -103,7 +103,7 @@ func TestPromptModalLoadsCIDefinitionOnceWithFullSHA(t *testing.T) {
 	if !strings.Contains(text, "### Job definition") || !strings.Contains(text, "make test") || strings.Contains(text, "other:") {
 		t.Fatalf("job block not inserted into prompt:\n%s", text)
 	}
-	if !strings.Contains(uitest.Strip(m.View(118, 30)), "1 API calls") {
+	if !strings.Contains(uitest.Strip(m.View(118, 30)), "2 API calls") {
 		t.Fatalf("API call count not updated")
 	}
 	// Toggling CI definition off and back on must not re-fetch RepositoryFile.
@@ -117,8 +117,8 @@ func TestPromptModalLoadsCIDefinitionOnceWithFullSHA(t *testing.T) {
 	if cmd != nil {
 		t.Fatal("toggling CI definition back on issued a duplicate command")
 	}
-	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"RepositoryFile"}) {
-		t.Fatalf("calls = %v, want one RepositoryFile", got)
+	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"ProjectCIConfigPath", "RepositoryFile"}) {
+		t.Fatalf("calls = %v, want [ProjectCIConfigPath RepositoryFile]", got)
 	}
 }
 
@@ -139,8 +139,8 @@ func TestPromptModalLoadsChangedFilesWhenToggledOn(t *testing.T) {
 	if cmd != nil {
 		m.Update(cmd())
 	}
-	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"RepositoryFile"}) {
-		t.Fatalf("calls before toggle = %v, want [RepositoryFile]", got)
+	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"ProjectCIConfigPath", "RepositoryFile"}) {
+		t.Fatalf("calls before toggle = %v, want [ProjectCIConfigPath RepositoryFile]", got)
 	}
 	m.StepKey(uitest.Key("tab"))
 	m.StepKey(uitest.Key("tab"))
@@ -165,8 +165,8 @@ func TestPromptModalLoadsChangedFilesWhenToggledOn(t *testing.T) {
 	if cmd != nil {
 		t.Fatal("re-enabling changed files issued a duplicate command")
 	}
-	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"RepositoryFile", "CommitChangedFiles"}) {
-		t.Fatalf("calls = %v, want [RepositoryFile CommitChangedFiles]", got)
+	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"ProjectCIConfigPath", "RepositoryFile", "CommitChangedFiles"}) {
+		t.Fatalf("calls = %v, want [ProjectCIConfigPath RepositoryFile CommitChangedFiles]", got)
 	}
 }
 

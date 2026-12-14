@@ -14,6 +14,53 @@ import (
 	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
 
+func TestProjectCIConfigPath(t *testing.T) {
+	var gotPath string
+	var body string
+	c := traceClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.EscapedPath()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	})
+
+	body = `{"id":4242,"ci_config_path":"ci/main.yml"}`
+	got, err := c.ProjectCIConfigPath(context.Background(), testProject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "ci/main.yml" {
+		t.Fatalf("ProjectCIConfigPath = %q, want %q", got, "ci/main.yml")
+	}
+	if !strings.HasSuffix(gotPath, "/projects/acme%2Fshop%2Fshop-api") {
+		t.Fatalf("escaped path = %q", gotPath)
+	}
+
+	body = `{"id":4242,"ci_config_path":null}`
+	got, err = c.ProjectCIConfigPath(context.Background(), testProject)
+	if err != nil || got != "" {
+		t.Fatalf("null ci_config_path = (%q, %v), want (\"\", nil)", got, err)
+	}
+
+	// The value is returned as sent: the caller decides what is readable and
+	// cleans it for display (an altered path could read another file).
+	body = `{"id":4242,"ci_config_path":"ci/\u001b[31mmain.yml\u202e"}`
+	got, err = c.ProjectCIConfigPath(context.Background(), testProject)
+	if err != nil || got != "ci/\x1b[31mmain.yml\u202e" {
+		t.Fatalf("raw ci_config_path = (%q, %v), want it unchanged", got, err)
+	}
+}
+
+func TestProjectCIConfigPathStatusError(t *testing.T) {
+	c := traceClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"message":"500 Internal Server Error"}`))
+	})
+	_, err := c.ProjectCIConfigPath(context.Background(), testProject)
+	if err == nil || StatusCode(err) != http.StatusInternalServerError || strings.Contains(err.Error(), "glpat-secret") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestRepositoryFileReadsRawAtRef(t *testing.T) {
 	const sha = "a1f3c9e3d4b5a6978877665544332211aabbccdd"
 	var gotPath, gotRef string

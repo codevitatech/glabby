@@ -5,7 +5,6 @@ package gitlab
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -25,7 +24,6 @@ import (
 	"gitlab.com/codevita-solutions/glabby/internal/app"
 	"gitlab.com/codevita-solutions/glabby/internal/model"
 	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
-	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
 )
 
 // ListPipelinesOptions filters a pipeline listing. First 0 means 20.
@@ -77,6 +75,8 @@ type Client interface {
 	PlayJob(ctx context.Context, project string, jobID int, vars []model.Variable) (model.JobState, error)
 	ListRefs(ctx context.Context, project, query string) ([]model.Ref, error)
 	PipelineInputs(ctx context.Context, project, ref string) ([]model.PipelineInput, error)
+	// ProjectCIConfigPath returns the project's ci_config_path setting (empty when default), unchanged and untrusted.
+	ProjectCIConfigPath(ctx context.Context, project string) (string, error)
 	// RepositoryFile reads a raw file from a project repository at ref, capped at 256 KiB.
 	RepositoryFile(ctx context.Context, project, path, ref string, limit int64) ([]byte, error)
 	// CommitChangedFiles lists the file paths changed by sha (at most 200).
@@ -465,60 +465,3 @@ func StatusCode(err error) int {
 }
 
 func (c *client) RateLimit() ratelimit.Stats { return c.transport.Snapshot() }
-
-func (c *client) CurrentUser(ctx context.Context) (model.User, error) {
-	u, _, err := c.rest.Users.CurrentUser(gl.WithContext(ctx))
-	if err != nil {
-		return model.User{}, err
-	}
-	if u == nil {
-		return model.User{}, invalidResponse("current user")
-	}
-	return model.User{ID: int(u.ID), Username: textsafe.Ident(u.Username), Name: textsafe.Text(u.Name)}, nil
-}
-
-// TokenScopes returns the scopes of the current token: personal access tokens
-// answer /personal_access_tokens/self, glab OAuth tokens /oauth/token/info
-// (the former replies 400, 401 or 404 for them, which triggers the fallback).
-func (c *client) TokenScopes(ctx context.Context) ([]string, error) {
-	t, resp, err := c.rest.PersonalAccessTokens.GetSinglePersonalAccessToken(gl.WithContext(ctx))
-	if err == nil {
-		if t == nil {
-			return nil, invalidResponse("token scopes")
-		}
-		return t.Scopes, nil
-	}
-	if resp == nil || (resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusNotFound && resp.StatusCode != http.StatusBadRequest) {
-		return nil, err
-	}
-	scopes, oerr := c.oauthScopes(ctx)
-	if IsRedirectRefused(oerr) {
-		// An SSO gate in front of everything but /api: the token was judged by
-		// the first call, so report that answer, not the refused fallback.
-		return nil, err
-	}
-	return scopes, oerr
-}
-
-func (c *client) oauthScopes(ctx context.Context) ([]string, error) {
-	req, err := c.newRawRequest(ctx, http.MethodGet, c.baseURL+"/oauth/token/info", nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/json")
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Op: "token info"}
-	}
-	var info struct {
-		Scope []string `json:"scope"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&info); err != nil {
-		return nil, fmt.Errorf("token info: invalid response: %w", err)
-	}
-	return info.Scope, nil
-}

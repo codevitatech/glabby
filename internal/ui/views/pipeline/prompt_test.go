@@ -159,7 +159,7 @@ func TestPipelinePromptLoadsCIDefinitionWithFullSHAAndChangedFiles(t *testing.T)
 	if !strings.Contains(clip.text, "go build ./...") || !strings.Contains(clip.text, "- internal/pipeline.go") {
 		t.Fatalf("copied prompt missing CI block or changed files:\n%s", clip.text)
 	}
-	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"RepositoryFile", "CommitChangedFiles"}) {
+	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"ProjectCIConfigPath", "RepositoryFile", "CommitChangedFiles"}) {
 		t.Fatalf("calls = %v", got)
 	}
 }

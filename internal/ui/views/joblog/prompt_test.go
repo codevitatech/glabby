@@ -143,7 +143,7 @@ func TestJobLogPromptLoadsCIDefinitionAndChangedFiles(t *testing.T) {
 	if !strings.Contains(clip.text, "go test ./...") || !strings.Contains(clip.text, "- cmd/glabby/main.go") {
 		t.Fatalf("copied prompt missing CI block or changed files:\n%s", clip.text)
 	}
-	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"RepositoryFile", "CommitChangedFiles"}) {
+	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"ProjectCIConfigPath", "RepositoryFile", "CommitChangedFiles"}) {
 		t.Fatalf("calls = %v", got)
 	}
 }

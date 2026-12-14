@@ -191,11 +191,12 @@ func driveCalls() map[string]func(ctx context.Context, c Client) {
 		"CreatePipeline": func(ctx context.Context, c Client) {
 			_, _ = c.CreatePipeline(ctx, "g/p", model.CreatePipelineRequest{Ref: "main"})
 		},
-		"RetryJob":       func(ctx context.Context, c Client) { _, _ = c.RetryJob(ctx, "g/p", 1) },
-		"CancelJob":      func(ctx context.Context, c Client) { _, _ = c.CancelJob(ctx, "g/p", 1) },
-		"PlayJob":        func(ctx context.Context, c Client) { _, _ = c.PlayJob(ctx, "g/p", 1, nil) },
-		"ListRefs":       func(ctx context.Context, c Client) { _, _ = c.ListRefs(ctx, "g/p", "") },
-		"PipelineInputs": func(ctx context.Context, c Client) { _, _ = c.PipelineInputs(ctx, "g/p", "main") },
+		"RetryJob":            func(ctx context.Context, c Client) { _, _ = c.RetryJob(ctx, "g/p", 1) },
+		"CancelJob":           func(ctx context.Context, c Client) { _, _ = c.CancelJob(ctx, "g/p", 1) },
+		"PlayJob":             func(ctx context.Context, c Client) { _, _ = c.PlayJob(ctx, "g/p", 1, nil) },
+		"ListRefs":            func(ctx context.Context, c Client) { _, _ = c.ListRefs(ctx, "g/p", "") },
+		"PipelineInputs":      func(ctx context.Context, c Client) { _, _ = c.PipelineInputs(ctx, "g/p", "main") },
+		"ProjectCIConfigPath": func(ctx context.Context, c Client) { _, _ = c.ProjectCIConfigPath(ctx, "g/p") },
 		"RepositoryFile": func(ctx context.Context, c Client) {
 			_, _ = c.RepositoryFile(ctx, "g/p", ".gitlab-ci.yml", "main", 1024)
 		},

@@ -76,6 +76,10 @@ func (b boundClient) PipelineInputs(ctx context.Context, project, ref string) ([
 	return wrap2(b.c.PipelineInputs(ctx, project, ref))
 }
 
+func (b boundClient) ProjectCIConfigPath(ctx context.Context, project string) (string, error) {
+	return wrap2(b.c.ProjectCIConfigPath(ctx, project))
+}
+
 func (b boundClient) RepositoryFile(ctx context.Context, project, path, ref string, limit int64) ([]byte, error) {
 	return wrap2(b.c.RepositoryFile(ctx, project, path, ref, limit))
 }

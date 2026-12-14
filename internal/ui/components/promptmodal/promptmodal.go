@@ -26,7 +26,6 @@ import (
 
 const (
 	maxWidth         = 96
-	ciConfigPath     = ".gitlab-ci.yml"
 	maxCIConfigBytes = 256 << 10
 	loadTimeout      = 30 * time.Second
 )
@@ -47,9 +46,11 @@ const (
 var getwd = os.Getwd
 
 type ciLoadedMsg struct {
-	modal *Model
-	raw   []byte
-	err   error
+	modal      *Model
+	spec       ciConfigSpec
+	raw        []byte
+	err        error
+	extraCalls int
 }
 
 type filesLoadedMsg struct {
@@ -195,7 +196,7 @@ func (m *Model) Update(msg tea.Msg) bool {
 	switch msg := msg.(type) {
 	case ciLoadedMsg:
 		if m != nil && msg.modal == m {
-			m.applyCI(msg.raw, msg.err)
+			m.applyCI(msg)
 		}
 		return true
 	case filesLoadedMsg:
@@ -207,25 +208,28 @@ func (m *Model) Update(msg tea.Msg) bool {
 	return false
 }
 
-func (m *Model) applyCI(raw []byte, err error) {
-	m.setCI(raw, err)
+func (m *Model) applyCI(msg ciLoadedMsg) {
+	m.calls += msg.extraCalls
+	m.setCI(msg.spec, msg.raw, msg.err)
 	if m.prep != nil {
 		m.prep.SetCIDefinition(m.input.CIDefinition)
 	}
 	m.result = nil
 }
 
-func (m *Model) setCI(raw []byte, err error) {
-	if err != nil {
-		m.input.CIDefinition = fmt.Sprintf("(could not read .gitlab-ci.yml: %s)", ui.ErrText(err))
-		return
+func (m *Model) setCI(spec ciConfigSpec, raw []byte, err error) {
+	switch {
+	case spec.external != "":
+		m.input.CIDefinition = fmt.Sprintf("(CI configuration lives in %s; not read)", spec.external)
+	case spec.unreadable:
+		m.input.CIDefinition = "(CI configuration path is not a plain file path; not read)"
+	case spec.displayPath == "": // the project's path could not be fetched
+		m.input.CIDefinition = fmt.Sprintf("(could not read the CI configuration path: %s)", ui.ErrText(err))
+	case err != nil:
+		m.input.CIDefinition = fmt.Sprintf("(could not read %s: %s)", spec.displayPath, ui.ErrText(err))
+	default:
+		m.input.CIDefinition = ciJobBlock(spec.displayPath, string(raw), m.input.JobName)
 	}
-	block := ExtractJobBlock(string(raw), m.input.JobName)
-	if block == "" {
-		m.input.CIDefinition = "(not found in .gitlab-ci.yml; includes are not expanded)"
-		return
-	}
-	m.input.CIDefinition = block
 }
 
 func (m *Model) applyFiles(files []string, err error) {
@@ -268,10 +272,7 @@ func (m *Model) syncLoads() tea.Cmd {
 		m.ciRequested = true
 		m.calls++
 		cmds = append(cmds, func() tea.Msg {
-			ctx, cancel := context.WithTimeout(context.Background(), loadTimeout)
-			defer cancel()
-			raw, err := client.RepositoryFile(ctx, project, ciConfigPath, sha, maxCIConfigBytes)
-			return ciLoadedMsg{modal: m, raw: raw, err: err}
+			return loadCIDefinition(m, client, project, sha)
 		})
 	}
 	if m.options.ChangedFiles && !m.filesRequested {

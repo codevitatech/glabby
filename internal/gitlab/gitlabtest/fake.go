@@ -34,6 +34,7 @@ type Fake struct {
 	PlayJobFn               func(ctx context.Context, project string, jobID int, vars []model.Variable) (model.JobState, error)
 	ListRefsFn              func(ctx context.Context, project, query string) ([]model.Ref, error)
 	PipelineInputsFn        func(ctx context.Context, project, ref string) ([]model.PipelineInput, error)
+	ProjectCIConfigPathFn   func(ctx context.Context, project string) (string, error)
 	RepositoryFileFn        func(ctx context.Context, project, path, ref string, limit int64) ([]byte, error)
 	CommitChangedFilesFn    func(ctx context.Context, project, sha string) ([]string, error)
 	ListMergeRequestsFn     func(ctx context.Context, project string, opt gitlab.ListMergeRequestsOptions) (model.Page[model.MergeRequest], error)

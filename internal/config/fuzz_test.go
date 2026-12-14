@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -352,4 +353,163 @@ func contextFile(host, registry string) ([]byte, bool) {
 	}
 	data, err := yaml.Marshal(Config{CurrentContext: "c", Contexts: []Context{{Name: "c", Host: host, RegistryHost: registry}}})
 	return data, err == nil && roundTrips(data, host, registry)
+}
+
+var updateUnknownSeeds = []string{
+	"contexts: # x\nunknown: &a\n  k: v\n",
+	"# just a comment\n",
+	"experimental:\n  # a\n  - one\n  - two\n",
+	"# header\n\nunknown_top: keep\ncurrent-context: work\ncontexts:\n  # ctx comment\n  - name: work\n    host: gitlab.com\n    unknown_ctx: 42\n",
+	"future:\n  nested: [1, 2, 3]\nai:\n  workdir: /tmp\n  future_ai: true\ncontexts:\n  - name: a\n    host: gitlab.com\n",
+	"{}\n",
+	"null\n",
+	"current-context: \"\"\ncontexts: []\nextra: true\n",
+	"defaults: &d\n  host: gitlab.com\ncurrent-context: a\ncontexts:\n  - <<: *d\n    name: a\n",
+	"123: numeric-unknown\ntrue: bool-unknown\ncontexts:\n  - name: a\n    host: gitlab.com\n",
+	"unknown_list:\n" + strings.Repeat("  - item\n", 9985) + "contexts:\n  - name: a\n    host: gitlab.com\n",
+}
+
+// FuzzUpdateKeepsUnknown checks that Update never errors on valid input that
+// Load accepted and that the saved file reloads to the same Config.
+func FuzzUpdateKeepsUnknown(f *testing.F) {
+	for _, s := range yamlSeeds {
+		f.Add([]byte(s))
+	}
+	for _, s := range updateUnknownSeeds {
+		f.Add([]byte(s))
+	}
+	dir := f.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	f.Fuzz(func(t *testing.T, data []byte) {
+		if len(data) > 1<<20 {
+			t.Skip("over the read cap, which has its own tests")
+		}
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := Load(path)
+		if err != nil {
+			return
+		}
+		if !configRoundTripsYAML(loaded) {
+			t.Skip("yaml.v3 does not round-trip this scalar value")
+		}
+		unknown := expectedUnknownTopKeys(data)
+		verifyNoopUpdate(t, path, loaded, unknown)
+		verifyMutatingUpdate(t, path, unknown)
+	})
+}
+
+func expectedUnknownTopKeys(data []byte) []string {
+	var doc yaml.Node
+	if yaml.Unmarshal(data, &doc) != nil || !canMergeDoc(&doc) || countYAMLNodes(&doc) > maxYAMLNodes-30 {
+		return nil
+	}
+	if hasAnchor(&doc) {
+		return nil // yaml.v3 may not read a merged anchor back; Update then falls back
+	}
+	root := doc.Content[0]
+	if root.Kind != yaml.MappingNode {
+		return nil
+	}
+	known := configMapSchema().known
+	var keys []string
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		if k, ok := scalarKey(root.Content[i]); ok && !known[k] {
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+func hasAnchor(n *yaml.Node) bool {
+	if n.Anchor != "" {
+		return true
+	}
+	for _, c := range n.Content {
+		if hasAnchor(c) {
+			return true
+		}
+	}
+	return false
+}
+
+func assertSavedHasTopKeys(t *testing.T, path string, want []string) {
+	t.Helper()
+	if len(want) == 0 {
+		return
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(raw, &doc); err != nil || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+		t.Fatalf("saved YAML not a mapping: %v", err)
+	}
+	have := map[string]bool{}
+	for i := 0; i+1 < len(doc.Content[0].Content); i += 2 {
+		if k, ok := scalarKey(doc.Content[0].Content[i]); ok {
+			have[k] = true
+		}
+	}
+	for _, k := range want {
+		if !have[k] {
+			t.Fatalf("unknown top-level key %q lost after Update", k)
+		}
+	}
+}
+
+func configRoundTripsYAML(cfg *Config) bool {
+	want := cloneConfigValue(cfg)
+	raw, err := yaml.Marshal(&want)
+	if err != nil {
+		return false
+	}
+	var back Config
+	if yaml.Unmarshal(raw, &back) != nil {
+		return false
+	}
+	return reflect.DeepEqual(cloneConfigValue(&back), want)
+}
+
+func verifyNoopUpdate(t *testing.T, path string, before *Config, unknown []string) {
+	t.Helper()
+	want := cloneConfigValue(before)
+	if err := Update(path, func(*Config) error { return nil }); err != nil {
+		t.Fatalf("noop Update failed: %v", err)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load after noop Update failed: %v", err)
+	}
+	if !reflect.DeepEqual(cloneConfigValue(got), want) {
+		t.Fatalf("noop Update changed Config: got %+v, want %+v", got, &want)
+	}
+	assertSavedHasTopKeys(t, path, unknown)
+}
+
+func verifyMutatingUpdate(t *testing.T, path string, unknown []string) {
+	t.Helper()
+	var want Config
+	err := Update(path, func(c *Config) error {
+		c.Theme = "ocean-depths"
+		c.Upsert(Context{Name: "fuzz-ctx", Host: "gitlab.com", Project: "g/p"})
+		want = cloneConfigValue(c)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("mutating Update failed: %v", err)
+	}
+	if !configRoundTripsYAML(&want) {
+		return
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load after mutating Update failed: %v", err)
+	}
+	if !reflect.DeepEqual(cloneConfigValue(got), want) {
+		t.Fatalf("mutating Update mismatch: got %+v, want %+v", got, &want)
+	}
+	assertSavedHasTopKeys(t, path, unknown)
 }

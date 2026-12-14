@@ -7,6 +7,15 @@ import (
 	"gitlab.com/codevita-solutions/glabby/internal/model"
 )
 
+// ProjectCIConfigPath records the call and runs ProjectCIConfigPathFn when set.
+func (f *Fake) ProjectCIConfigPath(ctx context.Context, project string) (string, error) {
+	f.record("ProjectCIConfigPath")
+	if f.ProjectCIConfigPathFn == nil {
+		return "", nil
+	}
+	return f.ProjectCIConfigPathFn(ctx, project)
+}
+
 // RepositoryFile records the call and runs RepositoryFileFn when set.
 func (f *Fake) RepositoryFile(ctx context.Context, project, path, ref string, limit int64) ([]byte, error) {
 	f.record("RepositoryFile")

@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-14
+
+### Fixed
+
+- Saving the config (`config set-context`, `use-context`, theme and other
+  changes) keeps your comments and keys glabby does not know, such as those
+  written by a newer version. If a merged file would not load back exactly, the
+  plain file is written as before.
+- Labs, failure prompt: the CI job definition is read from the project's CI
+  configuration path. When that path is in another project, the prompt says so
+  instead of showing an HTTP error; anything that is not a plain file path is
+  not read.
+- Labs, failure prompt: the "secrets masked" count covers only the lines that
+  are in the prompt, and the job line no longer shows empty fields.
+
 ## [1.1.1] - 2026-12-14
 
 ### Changed
@@ -103,6 +118,7 @@ First public release.
 - Server text is cleaned before it is drawn; API answers are bounded in size,
   items and time; copied commands are built from strictly checked names only.
 
+[1.1.2]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.1.2
 [1.1.1]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.1.1
 [1.1.0]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.1.0
 [1.0.0]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.0.0

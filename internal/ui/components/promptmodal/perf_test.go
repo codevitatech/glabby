@@ -64,7 +64,7 @@ func TestPreviewWorkAfterOpenIsCheap(t *testing.T) {
 		m.HandleKey(tea.KeyMsg{Type: tea.KeySpace})
 		m.View(120, 40)
 	}
-	m.applyCI([]byte("test:\n  script: [make test]\n"), nil)
+	m.applyCI(ciLoadedMsg{raw: []byte("test:\n  script: [make test]\n")})
 	m.View(120, 40)
 	if _, started := m.ask(); !started {
 		t.Fatal("ask refused the big prompt")

@@ -39,6 +39,7 @@ func jsonCalls(c Client) map[string]func() error {
 		"PlayJob":               func() error { return e(c.PlayJob(ctx, p, 1, nil)) },
 		"ListRefs":              func() error { return e(c.ListRefs(ctx, p, "")) },
 		"PipelineInputs":        func() error { return e(c.PipelineInputs(ctx, p, "main")) },
+		"ProjectCIConfigPath":   func() error { return e(c.ProjectCIConfigPath(ctx, p)) },
 		"CommitChangedFiles":    func() error { return e(c.CommitChangedFiles(ctx, p, "deadbeef")) },
 		"ListMergeRequests":     func() error { return e(c.ListMergeRequests(ctx, p, ListMergeRequestsOptions{})) },
 		"ApproveMergeRequest":   func() error { return c.ApproveMergeRequest(ctx, p, 1) },

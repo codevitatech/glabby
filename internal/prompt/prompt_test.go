@@ -156,6 +156,47 @@ func TestBuildTrimsToCap(t *testing.T) {
 	}
 }
 
+func TestBuildEmptyRunnerMetadata(t *testing.T) {
+	for _, runner := range []string{"", "   ", "\x07"} {
+		in := testInput()
+		in.Runner = runner
+		result := Build(in, Options{MaxTokens: 4000})
+		if strings.Contains(result.Text, "runner  ") || strings.Contains(result.Text, "·  ·") {
+			t.Fatalf("Runner %q produced empty runner gap:\n%s", runner, result.Text)
+		}
+		if want := "Stage: test · 1m5s · script_failure\n"; !strings.Contains(result.Text, want) {
+			t.Fatalf("Runner %q metadata line mismatch, want %q in:\n%s", runner, want, result.Text)
+		}
+	}
+}
+
+func TestBuildMetadataSkipsEmptyParts(t *testing.T) {
+	tests := []struct {
+		name                  string
+		stage, runner, reason string
+		want                  string
+	}{
+		{"all set", "test", "linux", "script_failure", "Stage: test · runner linux · 1m5s · script_failure\n"},
+		{"no stage", "", "linux", "script_failure", "\nrunner linux · 1m5s · script_failure\n"},
+		{"no reason", "test", "linux", "", "Stage: test · runner linux · 1m5s\n"},
+		{"no stage and no reason", "", "linux", "", "\nrunner linux · 1m5s\n"},
+		{"only the duration", " ", "", "\t", "\n1m5s\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := testInput()
+			in.Stage, in.Runner, in.FailureReason = tt.stage, tt.runner, tt.reason
+			text := Build(in, Options{MaxTokens: 4000}).Text
+			if !strings.Contains(text, tt.want) {
+				t.Fatalf("want %q in:\n%s", tt.want, text)
+			}
+			if strings.Contains(text, "·  ·") || strings.Contains(text, " · \n") || strings.Contains(text, "\n · ") {
+				t.Fatalf("separator artefact in:\n%s", text)
+			}
+		})
+	}
+}
+
 func testInput() Input {
 	return Input{
 		Project:       "group/project",

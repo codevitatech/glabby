@@ -154,7 +154,7 @@ func TestJobsPromptLoadsCIDefinitionAndChangedFiles(t *testing.T) {
 	if !strings.Contains(clip.text, "make lint") || !strings.Contains(clip.text, "- internal/jobs.go") {
 		t.Fatalf("copied prompt missing CI block or changed files:\n%s", clip.text)
 	}
-	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"JobTrace", "RepositoryFile", "CommitChangedFiles"}) {
+	if got := fc.CallNames(); !reflect.DeepEqual(got, []string{"JobTrace", "ProjectCIConfigPath", "RepositoryFile", "CommitChangedFiles"}) {
 		t.Fatalf("calls = %v", got)
 	}
 }

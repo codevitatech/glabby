@@ -55,7 +55,7 @@ glabby, gün boyu açık tuttuğunuz GitLab sayfalarını tek bir terminalde top
 Sisteminize uygun arşivi indirin (linux, darwin, windows; amd64, arm64), `checksums.txt` ile karşılaştırın ve `glabby` ikilisini `PATH` içinde bir yere koyun. v1.1.0 ve sonrasında aşağıdaki bağlantılar indirmeyi sayar (adres ya da başka bir veri saklanmaz, bkz. [PRIVACY.md](PRIVACY.md)) ve dosyaya GitLab'a yönlendirir:
 
 ```bash
-VERSION=1.1.1   # istediğiniz sürüm, başında v olmadan
+VERSION=1.1.2   # istediğiniz sürüm, başında v olmadan
 BASE=https://glabby-insights.codevita.solutions/dl/$VERSION
 curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
 curl -LO "$BASE/checksums.txt"

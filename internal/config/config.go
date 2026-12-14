@@ -113,7 +113,8 @@ func NormalizeHost(h string) string {
 	return n
 }
 
-// Config is the on-disk contexts file.
+// Config is the on-disk contexts file. A new nested struct or list of structs
+// needs an entry in configMapSchema (merge.go), or saves keep its old keys.
 type Config struct {
 	CurrentContext string    `yaml:"current-context"`
 	Contexts       []Context `yaml:"contexts"`
@@ -267,32 +268,58 @@ func countYAMLNodes(n *yaml.Node) int {
 }
 
 func load(path string) (*Config, error) {
+	cfg, _, err := loadDoc(path)
+	return cfg, err
+}
+
+// commentLines returns the comment lines of data, or "" when data holds
+// anything but comments and blank lines.
+func commentLines(data []byte) string {
+	var out []string
+	for line := range strings.SplitSeq(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case line == "":
+		case strings.HasPrefix(line, "#"):
+			out = append(out, line)
+		default:
+			return ""
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+func loadDoc(path string) (*Config, *yaml.Node, error) {
 	data, err := fsutil.ReadRegular(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return &Config{}, nil
+		return &Config{}, nil, nil
 	}
 	if err != nil {
-		return nil, &readError{path: path, err: err}
+		return nil, nil, &readError{path: path, err: err}
 	}
 	var document yaml.Node
 	if err := yaml.Unmarshal(data, &document); err != nil {
 		if m := yamlLine.FindStringSubmatch(err.Error()); m != nil {
-			return nil, fmt.Errorf("config is not valid YAML (line %s)", m[1])
+			return nil, nil, fmt.Errorf("config is not valid YAML (line %s)", m[1])
 		}
-		return nil, errors.New("config is not valid YAML")
+		return nil, nil, errors.New("config is not valid YAML")
 	}
 	if countYAMLNodes(&document) > maxYAMLNodes {
-		return nil, errors.New("config: too many entries")
+		return nil, nil, errors.New("config: too many entries")
 	}
 	cfg := &Config{}
 	if err := document.Decode(cfg); err != nil {
 		// The yaml error can quote file content; never forward it.
 		if m := yamlLine.FindStringSubmatch(err.Error()); m != nil {
-			return nil, fmt.Errorf("config is not valid YAML (line %s)", m[1])
+			return nil, nil, fmt.Errorf("config is not valid YAML (line %s)", m[1])
 		}
-		return nil, errors.New("config is not valid YAML")
+		return nil, nil, errors.New("config is not valid YAML")
 	}
-	return cfg, nil
+	if document.Kind == 0 {
+		// The parser drops the comments of a file that holds nothing else.
+		document.HeadComment = commentLines(data)
+	}
+	return cfg, &document, nil
 }
 
 // Save writes the config atomically with mode 0600 (directory 0700). When path
@@ -306,13 +333,13 @@ func (c *Config) Save(path string) error {
 	if err != nil {
 		return fmt.Errorf("save config: %w", err)
 	}
-	return c.write(target)
+	return c.write(target, nil)
 }
 
-func (c *Config) write(target fsutil.Target) error {
-	data, err := yaml.Marshal(c)
+func (c *Config) write(target fsutil.Target, doc *yaml.Node) error {
+	data, err := marshalConfig(c, doc)
 	if err != nil {
-		return fmt.Errorf("encode config: %w", err)
+		return errors.New("encode config: invalid YAML")
 	}
 	if err := target.WriteFile(data, 0o600); err != nil {
 		return fmt.Errorf("save config: %w", err)
@@ -340,7 +367,7 @@ func Update(path string, fn func(*Config) error) error {
 	if err != nil {
 		return fmt.Errorf("save config: %w", err)
 	}
-	cfg, err := load(target.Path())
+	cfg, doc, err := loadDoc(target.Path())
 	if err != nil {
 		return err
 	}
@@ -362,7 +389,7 @@ func Update(path string, fn func(*Config) error) error {
 	if len(added) > 0 {
 		return fmt.Errorf("invalid config (%s): %w", textsafe.Value(filepath.Base(path)), problemList(added))
 	}
-	return cfg.write(target)
+	return cfg.write(target, doc)
 }
 
 // Validate rejects an empty host, duplicate names and a dangling

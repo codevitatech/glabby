@@ -14,19 +14,30 @@ var (
 	shaPositionPattern = regexp.MustCompile(`(?i)(?:^|[^a-z0-9_])(?:commit|sha)\s*[:=]?\s*$`)
 )
 
+const maskToken = "[MASKED]"
+
+// sentinel stands for the marker while text is redacted and counted. Clean
+// strips NUL, so a NUL in cleaned text is always a replacement made here, and
+// the text of a trace that already holds "[MASKED]" is not counted.
+const sentinel = "\x00"
+
 // Redact replaces known credential patterns with [MASKED] and returns the
 // number of replacements.
 func Redact(s string) (string, int) {
+	return redactWith(s, maskToken)
+}
+
+func redactWith(s, marker string) (string, int) {
 	total := 0
-	s, total = replaceMatches(headerPattern, s, total)
-	s, total = redactSensitiveVariables(s, total)
+	s, total = replaceMatches(headerPattern, s, total, marker)
+	s, total = redactSensitiveVariables(s, total, marker)
 	for _, pattern := range []*regexp.Regexp{
 		gitLabTokenPattern,
 		privateKeyPattern,
 	} {
-		s, total = replaceMatches(pattern, s, total)
+		s, total = replaceMatches(pattern, s, total, marker)
 	}
-	s, total = replaceURLCredentials(s, total)
+	s, total = replaceURLCredentials(s, total, marker)
 
 	matches := encodedRunPattern.FindAllStringIndex(s, -1)
 	if len(matches) == 0 {
@@ -41,7 +52,7 @@ func Redact(s string) (string, int) {
 			continue
 		}
 		out.WriteString(s[last:start])
-		out.WriteString("[MASKED]")
+		out.WriteString(marker)
 		last = end
 		total++
 	}
@@ -52,7 +63,7 @@ func Redact(s string) (string, int) {
 	return out.String(), total
 }
 
-func redactSensitiveVariables(s string, total int) (string, int) {
+func redactSensitiveVariables(s string, total int, marker string) (string, int) {
 	var out strings.Builder
 	last := 0
 	for i := 0; i < len(s); {
@@ -77,7 +88,7 @@ func redactSensitiveVariables(s string, total int) (string, int) {
 			valueQuote = s[valueStart]
 			out.WriteByte(valueQuote)
 		}
-		out.WriteString("[MASKED]")
+		out.WriteString(marker)
 		if valueQuote != 0 {
 			out.WriteByte(valueQuote)
 		}
@@ -173,7 +184,7 @@ func credentialValueEnd(s string, start int) int {
 
 func isCredentialBoundary(b byte) bool {
 	switch b {
-	case ' ', '\t', '\n', ';', '&', '|', ',', '(', ')', '{', '}', '[', ']', '"', '\'':
+	case 0, ' ', '\t', '\n', ';', '&', '|', ',', '(', ')', '{', '}', '[', ']', '"', '\'':
 		return true
 	default:
 		return false
@@ -194,7 +205,7 @@ func isSensitiveVariable(name string) bool {
 	return false
 }
 
-func replaceMatches(pattern *regexp.Regexp, s string, total int) (string, int) {
+func replaceMatches(pattern *regexp.Regexp, s string, total int, marker string) (string, int) {
 	matches := pattern.FindAllStringIndex(s, -1)
 	if len(matches) == 0 {
 		return s, total
@@ -203,7 +214,7 @@ func replaceMatches(pattern *regexp.Regexp, s string, total int) (string, int) {
 	last := 0
 	for _, match := range matches {
 		out.WriteString(s[last:match[0]])
-		out.WriteString("[MASKED]")
+		out.WriteString(marker)
 		last = match[1]
 		total++
 	}
@@ -211,7 +222,7 @@ func replaceMatches(pattern *regexp.Regexp, s string, total int) (string, int) {
 	return out.String(), total
 }
 
-func replaceURLCredentials(s string, total int) (string, int) {
+func replaceURLCredentials(s string, total int, marker string) (string, int) {
 	matches := urlCredential.FindAllStringSubmatchIndex(s, -1)
 	if len(matches) == 0 {
 		return s, total
@@ -223,7 +234,7 @@ func replaceURLCredentials(s string, total int) (string, int) {
 		if match[2] >= 0 {
 			out.WriteString(s[match[2]:match[3]])
 		}
-		out.WriteString("[MASKED]")
+		out.WriteString(marker)
 		out.WriteString(s[match[4]:match[5]])
 		last = match[1]
 		total++
@@ -267,4 +278,55 @@ func Clean(s string) string {
 			return r
 		}
 	}, s)
+}
+
+// redactCounted is Redact for cleaned text, counting the markers that are left
+// in the result: two patterns hitting one secret leave, and count, one.
+func redactCounted(s string) (string, int) {
+	redacted, _ := redactWith(s, sentinel)
+	return strings.ReplaceAll(redacted, sentinel, maskToken), strings.Count(redacted, sentinel)
+}
+
+func cleanAndRedact(s string) (string, int) {
+	return redactCounted(Clean(s))
+}
+
+// cleanAndRedactLines cleans and redacts s as one log block (so multi-line
+// patterns such as PEM keys still match), then splits it into lines with the
+// exact number of redactions made on each resulting line. Pre-existing literal
+// "[MASKED]" text from GitLab traces is not counted.
+func cleanAndRedactLines(s string) ([]string, []int) {
+	redacted, _ := redactWith(Clean(s), sentinel)
+	lines := strings.Split(redacted, "\n")
+	counts := make([]int, len(lines))
+	for i, line := range lines {
+		if c := strings.Count(line, sentinel); c > 0 {
+			counts[i] = c
+			lines[i] = strings.ReplaceAll(line, sentinel, maskToken)
+		}
+	}
+	return lines, counts
+}
+
+func cleanAndRedactInline(s string) (string, int) {
+	s = Clean(s)
+	s = strings.NewReplacer("\n", " ", "\r", " ").Replace(s)
+	return redactCounted(s)
+}
+
+func cleanSHA(s string) (string, int) {
+	s = Clean(s)
+	if len(s) == 40 {
+		isSHA := true
+		for _, r := range s {
+			if !isHex(r) {
+				isSHA = false
+				break
+			}
+		}
+		if isSHA {
+			return s, 0
+		}
+	}
+	return redactCounted(s)
 }

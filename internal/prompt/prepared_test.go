@@ -14,6 +14,8 @@ func preparedInput() Input {
 		switch {
 		case i%37 == 0:
 			lines = append(lines, fmt.Sprintf("error: step %d failed", i))
+		case i == 38:
+			lines = append(lines, "export ERR_TOKEN=glpat"+"-1234567890abcdefghij")
 		case i == 390:
 			lines = append(lines, "export GITLAB_TOKEN=glpat"+"-abcdefghijklmnopqrst")
 		default:
