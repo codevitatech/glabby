@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"gitlab.com/codevita-solutions/glabby/internal/ratelimit"
 )
@@ -35,8 +37,9 @@ func TestProjectCIConfigPath(t *testing.T) {
 		t.Fatalf("escaped path = %q", gotPath)
 	}
 
+	// Each case below reads another project: a project's answer is cached.
 	body = `{"id":4242,"ci_config_path":null}`
-	got, err = c.ProjectCIConfigPath(context.Background(), testProject)
+	got, err = c.ProjectCIConfigPath(context.Background(), "acme/null")
 	if err != nil || got != "" {
 		t.Fatalf("null ci_config_path = (%q, %v), want (\"\", nil)", got, err)
 	}
@@ -44,9 +47,67 @@ func TestProjectCIConfigPath(t *testing.T) {
 	// The value is returned as sent: the caller decides what is readable and
 	// cleans it for display (an altered path could read another file).
 	body = `{"id":4242,"ci_config_path":"ci/\u001b[31mmain.yml\u202e"}`
-	got, err = c.ProjectCIConfigPath(context.Background(), testProject)
+	got, err = c.ProjectCIConfigPath(context.Background(), "acme/raw")
 	if err != nil || got != "ci/\x1b[31mmain.yml\u202e" {
 		t.Fatalf("raw ci_config_path = (%q, %v), want it unchanged", got, err)
+	}
+}
+
+func TestProjectCIConfigPathCachedPerProject(t *testing.T) {
+	calls := map[string]int{}
+	fail := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls[r.URL.EscapedPath()]++
+		if fail {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":1,"ci_config_path":"ci/main.yml"}`))
+	}))
+	t.Cleanup(srv.Close)
+	cl, err := New(srv.URL, "glpat-secret", WithHTTPClient(srv.Client()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := cl.(boundClient).c
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	c.now = func() time.Time { return now }
+	ctx := context.Background()
+	read := func(project string) string {
+		t.Helper()
+		got, err := c.ProjectCIConfigPath(ctx, project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	for range 2 {
+		if got := read("acme/a"); got != "ci/main.yml" {
+			t.Fatalf("ProjectCIConfigPath = %q", got)
+		}
+	}
+	read("acme/b")
+	if calls["/api/v4/projects/acme%2Fa"] != 1 || calls["/api/v4/projects/acme%2Fb"] != 1 {
+		t.Fatalf("calls = %v, want one per project", calls)
+	}
+
+	now = now.Add(ciConfigPathTTL + time.Second)
+	read("acme/a")
+	if calls["/api/v4/projects/acme%2Fa"] != 2 {
+		t.Fatalf("calls = %v, want a new read after the TTL", calls)
+	}
+
+	// A failure is not cached: the next open reads again.
+	fail = true
+	if _, err := c.ProjectCIConfigPath(ctx, "acme/c"); err == nil {
+		t.Fatal("want an error")
+	}
+	fail = false
+	read("acme/c")
+	if calls["/api/v4/projects/acme%2Fc"] != 2 {
+		t.Fatalf("calls = %v, want the failed read retried", calls)
 	}
 }
 

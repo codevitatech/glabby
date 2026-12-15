@@ -62,7 +62,8 @@ changelog.
 
 ## Download counts
 
-Release downloads linked from the README go through
+Release downloads linked from the README and the GitLab releases go through
+`https://codevita.solutions/glabby/dl/<version>/<file>`, which redirects to
 `https://glabby-insights.codevita.solutions/dl/<version>/<file>`. The receiver
 adds one to that file's daily count and redirects you to the file on GitLab.
 It stores no address and nothing else about the request. Downloads from GitHub

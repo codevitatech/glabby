@@ -329,6 +329,9 @@ type client struct {
 	// envFallback has, by project, the time of a refusal: see queryEnvironments.
 	envFallbackMu sync.Mutex
 	envFallback   map[string]time.Time
+	// ciPath caches ProjectCIConfigPath by project: see ciConfigPathTTL.
+	ciPathMu sync.Mutex
+	ciPath   map[string]ciPathEntry
 }
 
 func (c *client) currentToken() string { return c.auth.currentToken() }

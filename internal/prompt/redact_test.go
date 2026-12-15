@@ -41,7 +41,7 @@ func TestRedactSensitiveVariableNames(t *testing.T) {
 		{"token substring", "CI_JOB_TOKEN=shortsecret", "CI_JOB_TOKEN=[MASKED]"},
 		{"password substring", "CI_REGISTRY_PASSWORD=shortsecret", "CI_REGISTRY_PASSWORD=[MASKED]"},
 		{"secret substring", "MY_SECRET=shortsecret", "MY_SECRET=[MASKED]"},
-		{"key substring", "MONKEY=shortsecret", "MONKEY=[MASKED]"},
+		{"key word", "CI_KEY=shortsecret", "CI_KEY=[MASKED]"},
 		{"passwd substring", "DEPLOY_PASSWD=shortsecret", "DEPLOY_PASSWD=[MASKED]"},
 		{"private substring", "GIT_PRIVATE=value", "GIT_PRIVATE=[MASKED]"},
 		{"credential substring", "DEPLOY_CREDENTIAL=value", "DEPLOY_CREDENTIAL=[MASKED]"},

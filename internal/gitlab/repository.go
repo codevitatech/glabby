@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go"
 
@@ -27,6 +28,49 @@ type restProjectCIConfig struct {
 // text: a caller shows it cleaned, and reads a file only when the value is
 // already clean and is a plain path.
 func (c *client) ProjectCIConfigPath(ctx context.Context, project string) (string, error) {
+	if v, ok := c.cachedCIConfigPath(project); ok {
+		return v, nil
+	}
+	v, err := c.fetchCIConfigPath(ctx, project)
+	if err == nil {
+		c.storeCIConfigPath(project, v)
+	}
+	return v, err
+}
+
+// ciConfigPathTTL is how long a project's ci_config_path is reused. The
+// failure prompt reads it on every open, and the setting rarely changes, so
+// one read of the whole project per project and TTL is enough (#227).
+const ciConfigPathTTL = 10 * time.Minute
+
+// maxCIConfigPathEntries bounds the cache; past it the cache starts over.
+const maxCIConfigPathEntries = 256
+
+type ciPathEntry struct {
+	value   string
+	expires time.Time
+}
+
+func (c *client) cachedCIConfigPath(project string) (string, bool) {
+	c.ciPathMu.Lock()
+	defer c.ciPathMu.Unlock()
+	e, ok := c.ciPath[project]
+	if !ok || !c.clock().Before(e.expires) {
+		return "", false
+	}
+	return e.value, true
+}
+
+func (c *client) storeCIConfigPath(project, value string) {
+	c.ciPathMu.Lock()
+	defer c.ciPathMu.Unlock()
+	if c.ciPath == nil || len(c.ciPath) >= maxCIConfigPathEntries {
+		c.ciPath = map[string]ciPathEntry{}
+	}
+	c.ciPath[project] = ciPathEntry{value: value, expires: c.clock().Add(ciConfigPathTTL)}
+}
+
+func (c *client) fetchCIConfigPath(ctx context.Context, project string) (string, error) {
 	endpoint := fmt.Sprintf("projects/%s", gl.PathEscape(project))
 	req, err := c.rest.NewRequest(http.MethodGet, endpoint, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {

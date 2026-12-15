@@ -11,7 +11,6 @@ var (
 	privateKeyPattern  = regexp.MustCompile(`-----BEGIN [^-]*KEY-----[\s\S]*?-----END [^-]*KEY-----`)
 	urlCredential      = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)?[^:/@\s]+:[^/@\s]+@([^/\s?#]+)`)
 	encodedRunPattern  = regexp.MustCompile(`[A-Za-z0-9+/=_-]{40,}`)
-	shaPositionPattern = regexp.MustCompile(`(?i)(?:^|[^a-z0-9_])(?:commit|sha)\s*[:=]?\s*$`)
 )
 
 const maskToken = "[MASKED]"
@@ -48,7 +47,7 @@ func redactWith(s, marker string) (string, int) {
 	for _, match := range matches {
 		start, end := match[0], match[1]
 		value := s[start:end]
-		if isCommitSHA(s, start, value) {
+		if isCommitSHA(s, start, value) || isPathLike(value) {
 			continue
 		}
 		out.WriteString(s[last:start])
@@ -67,9 +66,9 @@ func redactSensitiveVariables(s string, total int, marker string) (string, int) 
 	var out strings.Builder
 	last := 0
 	for i := 0; i < len(s); {
-		keyStart, keyEnd, valueStart, ok := parseCredentialKey(s, i)
+		keyStart, keyEnd, valueStart, walrus, ok := parseCredentialKey(s, i)
 		if !ok {
-			i++
+			i = nextScanPosition(s, i)
 			continue
 		}
 		name := strings.Trim(s[keyStart:keyEnd], "\"'")
@@ -78,13 +77,13 @@ func redactSensitiveVariables(s string, total int, marker string) (string, int) 
 			continue
 		}
 		valueEnd := credentialValueEnd(s, valueStart)
-		if valueEnd <= valueStart {
+		if valueEnd <= valueStart || !isLiteralValue(s, valueStart, valueEnd, walrus) {
 			i = keyEnd
 			continue
 		}
 		out.WriteString(s[last:valueStart])
 		valueQuote := byte(0)
-		if s[valueStart] == '"' || s[valueStart] == '\'' {
+		if isQuote(s[valueStart]) {
 			valueQuote = s[valueStart]
 			out.WriteByte(valueQuote)
 		}
@@ -103,22 +102,39 @@ func redactSensitiveVariables(s string, total int, marker string) (string, int) 
 	return out.String(), total
 }
 
-func parseCredentialKey(s string, start int) (int, int, int, bool) {
+// parseCredentialKey parses "key<sep>value" at start. walrus reports a ":="
+// declaration, whose value counts only when it is a quoted literal. A
+// comparison ("==") is not an assignment.
+func parseCredentialKey(s string, start int) (keyStart, keyEnd, valueStart int, walrus, ok bool) {
 	if start > 0 && !isCredentialBoundary(s[start-1]) {
-		return 0, 0, 0, false
+		return 0, 0, 0, false, false
 	}
-	keyStart, keyEnd, ok := parseKeyAfterPrefix(s, skipKeyPrefix(s, start))
+	keyStart, keyEnd, ok = parseKeyAfterPrefix(s, skipKeyPrefix(s, start))
 	if !ok {
-		return 0, 0, 0, false
+		return 0, 0, 0, false, false
 	}
 	i := skipSpaces(s, keyEnd)
 	if !hasAssignmentSeparator(s, i) {
-		return 0, 0, 0, false
+		return 0, 0, 0, false, false
 	}
-	return keyStart, keyEnd, skipSpaces(s, i+1), true
+	next := byte(0)
+	if i+1 < len(s) {
+		next = s[i+1]
+	}
+	switch {
+	case s[i] == '=' && next == '=':
+		return 0, 0, 0, false, false
+	case s[i] == ':' && next == '=':
+		return keyStart, keyEnd, skipSpaces(s, i+2), true, true
+	}
+	return keyStart, keyEnd, skipSpaces(s, i+1), false, true
 }
 
 func skipKeyPrefix(s string, i int) int {
+	// A leading "+" marks an added line of a diff; treat it like "-".
+	if i < len(s) && s[i] == '+' && (i == 0 || s[i-1] == '\n') {
+		i++
+	}
 	i = skipSpaces(s, i)
 	if strings.HasPrefix(s[i:], "export ") {
 		i = skipSpaces(s, i+len("export"))
@@ -169,7 +185,7 @@ func credentialValueEnd(s string, start int) int {
 		return start
 	}
 	valueQuote := s[start]
-	if valueQuote == '"' || valueQuote == '\'' {
+	if isQuote(valueQuote) {
 		if end := strings.IndexByte(s[start+1:], valueQuote); end >= 0 {
 			return start + end + 2
 		}
@@ -193,16 +209,6 @@ func isCredentialBoundary(b byte) bool {
 
 func isIdentifierByte(b byte) bool {
 	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_' || b == '-'
-}
-
-func isSensitiveVariable(name string) bool {
-	name = strings.ToUpper(name)
-	for _, sensitive := range []string{"TOKEN", "PASSWORD", "PASSWD", "PASS", "SECRET", "KEY", "PRIVATE", "CREDENTIAL", "AUTH", "JWT", "COOKIE", "SESSION", "CERT"} {
-		if strings.Contains(name, sensitive) {
-			return true
-		}
-	}
-	return false
 }
 
 func replaceMatches(pattern *regexp.Regexp, s string, total int, marker string) (string, int) {
@@ -252,7 +258,34 @@ func isCommitSHA(s string, start int, value string) bool {
 			return false
 		}
 	}
-	return shaPositionPattern.MatchString(s[:start])
+	return commitSHAContext(s[:start])
+}
+
+// commitSHAContext reports whether prefix ends with the word
+// commit or sha, then optional space, one optional ':' or '=', optional space.
+// It looks only at the end of prefix, so a log of many hash lines stays linear
+// (the regular expression scanned the whole prefix before every hash, #242).
+func commitSHAContext(prefix string) bool {
+	s := trimRightASCIISpace(prefix)
+	if n := len(s); n > 0 && (s[n-1] == ':' || s[n-1] == '=') {
+		s = trimRightASCIISpace(s[:n-1])
+	}
+	for _, word := range [...]string{"commit", "sha"} {
+		n := len(s) - len(word)
+		if n >= 0 && strings.EqualFold(s[n:], word) && (n == 0 || !isWordByte(s[n-1])) {
+			return true
+		}
+	}
+	return false
+}
+
+// trimRightASCIISpace trims what \s matches in Go regular expressions.
+func trimRightASCIISpace(s string) string {
+	return strings.TrimRight(s, " \t\n\f\r")
+}
+
+func isWordByte(b byte) bool {
+	return b == '_' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
 }
 
 func isHex(r rune) bool {

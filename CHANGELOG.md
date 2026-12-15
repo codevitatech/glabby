@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-15
+
+### Security
+
+- Labs, failure prompt: credentials on added diff lines (`+API_KEY=...`) are now
+  masked, and very long runs of whitespace in a job log no longer slow redaction down.
+
+### Fixed
+
+- Labs, failure prompt: code that only looks like a secret stays readable.
+  Import paths, diff headers and lines such as `session := helperSession(ctx)`
+  or `if token == nil` are no longer masked; tokens, passwords (also in
+  `SSHPASS=`, `API_KEY2=`, `NAME := value` forms) and long encoded values still are.
+- Labs, failure prompt: logs with many commit hashes (for example `git log`
+  output) no longer slow redaction down.
+
+### Changed
+
+- Labs, failure prompt: the project's CI configuration path is read once per
+  10 minutes instead of on every open.
+- Download links go through `https://codevita.solutions/glabby/dl/<version>/<file>`;
+  the old links keep working.
+
 ## [1.1.2] - 2026-12-14
 
 ### Fixed
@@ -118,6 +141,7 @@ First public release.
 - Server text is cleaned before it is drawn; API answers are bounded in size,
   items and time; copied commands are built from strictly checked names only.
 
+[1.1.3]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.1.3
 [1.1.2]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.1.2
 [1.1.1]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.1.1
 [1.1.0]: https://gitlab.com/codevita-solutions/glabby/-/releases/v1.1.0
