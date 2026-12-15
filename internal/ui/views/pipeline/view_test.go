@@ -1540,3 +1540,44 @@ func wantAction(t *testing.T, msgs []tea.Msg, action string) {
 		t.Fatalf("toast actions = %v, want [%s]", got, action)
 	}
 }
+
+func TestGraphArrowsLightUpDuringTheCarol(t *testing.T) {
+	v := loadedView(fixtureGraph())
+	if strings.Contains(uitest.Strip(v.View(120, 34)), "•▶") {
+		t.Fatal("lights before LightsMsg")
+	}
+	v = feed(v, ui.LightsMsg{Frames: 10})
+	out := uitest.Strip(v.View(120, 34))
+	if strings.Count(out, "•▶") != 4 || strings.Contains(out, "─▶") {
+		t.Fatalf("arrows during the carol:\n%s", out)
+	}
+	v = feed(v, ui.TickMsg{Frame: 10})
+	if out := uitest.Strip(v.View(120, 34)); strings.Contains(out, "•▶") || strings.Count(out, "─▶") != 4 {
+		t.Fatalf("arrows after the carol:\n%s", out)
+	}
+}
+
+func TestGraphLitArrowsFitWidth(t *testing.T) {
+	for _, w := range []int{80, 118, 200} {
+		v := feed(loadedView(fixtureGraph()), ui.LightsMsg{Frames: 10})
+		for i, l := range strings.Split(v.View(w, 34), "\n") {
+			if got := ansi.StringWidth(l); got > w {
+				t.Fatalf("width %d: line %d is %d cells: %q", w, i, got, uitest.Strip(l))
+			}
+		}
+	}
+}
+
+func TestGraphLitArrowsKeepColourWhenScrolled(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
+	cols := [][]string{{"a", "a", "a", "a"}, {"b", "b", "b", "b"}, {"c", "c", "c", "c"}}
+	out := joinColumns(cols, 1, true, 0, 2)[frameRows-1]
+	if !strings.Contains(out, ui.LightBulb(3, 0, 1, true)) || !strings.Contains(out, ui.LightBulb(4, 0, 1, true)) {
+		t.Fatalf("scrolled bulbs lost their absolute colours: %q", out)
+	}
+	if strings.Contains(out, ui.LightBulb(1, 0, 1, true)) {
+		t.Fatalf("scrolled bulbs renumbered from the visible column: %q", out)
+	}
+}

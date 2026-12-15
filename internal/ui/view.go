@@ -92,6 +92,10 @@ type Deps struct {
 	Gone <-chan struct{}
 	// Celebrated records the December celebration per day; nil disables that trigger.
 	Celebrated *state.Celebrated
+	// Best records the best score of the Labs game; nil disables recording.
+	Best *state.Best
+	// NewPlay builds the game view for :play; nil (or a nil result) means no game.
+	NewPlay func(Deps, PipelineWatch) View
 	// Telemetry counts screen opens and actions; nil (or a disabled counter) records nothing.
 	Telemetry telemetry.Recorder
 }
@@ -184,6 +188,14 @@ type Subscriber interface{ Set([]poller.Job) }
 // InputCapturer is implemented by views with a focused text input; while it
 // returns true the shell forwards every key except ctrl+c.
 type InputCapturer interface{ CapturingInput() bool }
+
+// Leaver is optionally implemented by views that need to know they were popped
+// off the stack (esc, PopMsg or BackMsg). The shell calls Leave once per pop.
+type Leaver interface{ Leave() }
+
+// Pauser is optionally implemented by views that must stop running on their
+// own (a game) when the palette opens over them.
+type Pauser interface{ Pause() }
 
 // Summarizer is optionally implemented by views to fill the right side of the crumb line.
 type Summarizer interface{ Summary(width int) string }

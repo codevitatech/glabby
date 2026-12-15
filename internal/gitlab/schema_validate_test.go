@@ -68,6 +68,7 @@ func TestQueriesValidateAgainstSchema(t *testing.T) {
 		"typeFieldsQuery":         typeFieldsQuery,
 		"mergeRequests/all":       mrQuery(true),
 		"mergeRequests/none":      mrQuery(false),
+		"mergeRequestDetailQuery": mergeRequestDetailQuery,
 		"runners/all":             runnersTemplate(true),
 		"runners/none":            runnersTemplate(false),
 		"repositories/project":    buildRepositoriesQuery(false, true),
@@ -93,7 +94,7 @@ var covered = map[string]bool{
 	"pipelinesQuery": true, "graphQuery": true, "projectJobsQuery": true,
 	"schedulesQuery": true, "environmentsQueryTemplate": true, "pipelineInputsQuery": true, "jobArtifactsQuery": true,
 	"serverInfoQuery": true,
-	"typeFieldsQuery": true, "mergeRequestsQueryTemplate": true, "runnersQueryTemplate": true,
+	"typeFieldsQuery": true, "mergeRequestsQueryTemplate": true, "mergeRequestDetailQuery": true, "runnersQueryTemplate": true,
 	"repositoriesQueryTemplate": true, "tagsQueryTemplate": true,
 	"packagesQueryTemplate": true, "packageQueryTemplate": true,
 }

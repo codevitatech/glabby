@@ -1,0 +1,10 @@
+╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+│ review prompt for an AI assistant                                                            │
+│ files in the prompt · space include or leave out · enter done                                │
+│                                                                                              │
+│ [x] cart/seller.go  0.0 KiB                                                                  │
+│ [ ] .env.production  0.0 KiB  skipped: secret-looking                                        │
+│ [x] docs/readme.md  0.0 KiB                                                                  │
+│                                                                                              │
+│ ≈ 171 tokens · 2 of 3 files · 1 file skipped · 0 API calls                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯

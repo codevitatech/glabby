@@ -21,7 +21,7 @@ type CelebrateKind int
 // The celebrations of the celebrate experiment.
 const (
 	CelebrateProduction CelebrateKind = iota // production deployed: Hallelujah and a glint
-	CelebrateDecember                        // first green pipeline of the day, 15-31 Dec: carol and snow
+	CelebrateDecember                        // first green pipeline of the day, 15-31 Dec: carol, snow and lights
 )
 
 // CelebrateMsg asks the shell to celebrate. Views send it only with the
@@ -71,7 +71,8 @@ type celebState struct {
 	now   func() time.Time
 	last  map[CelebrateKind]time.Time
 	kind  CelebrateKind
-	until int // tick frame the visual ends at
+	until int       // tick frame the visual ends at
+	lit   time.Time // when the December lights last came on (memory only)
 }
 
 func (c *celebState) clock() time.Time {
@@ -115,12 +116,20 @@ func (s *Shell) onCelebrate(m CelebrateMsg) tea.Cmd {
 	if !s.deps.Experiment(experiments.Celebrate) {
 		return nil
 	}
-	if m.Toast != "" && m.Kind == CelebrateDecember {
-		s.onNotify(NotifyMsg{Text: m.Toast, OK: true})
+	if m.Kind == CelebrateDecember {
+		// The day is claimed already: the lights come on even when another
+		// celebration still runs and the carol is refused.
+		s.celeb.lit = s.celeb.clock()
+		if m.Toast != "" {
+			s.onNotify(NotifyMsg{Text: m.Toast, OK: true})
+		}
 	}
 	frames, ok := s.celeb.begin(m.Kind, s.frame, s.deps.Celebrator)
-	if !ok || m.Kind != CelebrateProduction {
+	if !ok {
 		return nil
+	}
+	if m.Kind == CelebrateDecember {
+		return s.forward(LightsMsg{Frames: frames})
 	}
 	if m.Toast != "" {
 		s.onNotify(NotifyMsg{Text: m.Toast, OK: true})
@@ -134,6 +143,7 @@ func (s *Shell) keepLabs(d *Deps) {
 	d.Experiments, d.Celebrator, d.Celebrated = s.deps.Experiments, s.deps.Celebrator, s.deps.Celebrated
 	d.DebugLog, d.MelodyNext = s.deps.DebugLog, s.deps.MelodyNext
 	d.AI = s.deps.AI
+	d.Best, d.NewPlay = s.deps.Best, s.deps.NewPlay
 }
 
 // withSnow puts the December snow before base inside full (which is base,

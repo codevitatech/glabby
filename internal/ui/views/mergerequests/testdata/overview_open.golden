@@ -1,0 +1,13 @@
+!52  feat(cart): group the items of one seller in it
+● open mert → main from 46-cart-seller · updated 4m ago
+approvals 1/2 (alice)   pipeline passed #132   labels team::platform  area::gitlab  type::chore
+
+  Groups the cart items per seller.
+  
+  Second paragraph.
+  Third.
+─ changed files (4) · +410 −20 ─────────────────────────────────────────────────────────────────────
+▌  M cart/seller.go                                                                         +300 −12
+   A cart/new.go                                                                             +110 −0
+   R old/name.go → new/name.go                                                                 +2 −3
+   D gone.go                                                                                  +0 −40

@@ -77,6 +77,7 @@ func (c *celebrator) run(m celebrate.Melody) {
 // celebrate_sound in the config and no --no-bell. It returns the player (nil
 // without sound) for runClosing.
 func wireCelebrate(deps *ui.Deps, exps map[string]bool, cfgPath string, noBell bool, env labEnv) *celebrate.Player {
+	wirePlay(deps, exps) // the other Labs wiring that needs a state file
 	if !exps[experiments.Celebrate] {
 		return nil
 	}

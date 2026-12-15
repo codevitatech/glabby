@@ -124,7 +124,11 @@ func (v *View) formKey(m tea.KeyMsg) tea.Cmd {
 		}
 		c := modal.NewConfirm(fmt.Sprintf("Merge !%d", mr.IID), body)
 		c.ConfirmLabel = "Merge"
-		v.ask(c, done, nil, func(ctx context.Context) error { return client.MergeMergeRequest(ctx, project, mr.IID, opt) })
+		var after tea.Msg
+		if !opt.WhenPipelineSucceeds {
+			after = mergedMsg{Scope: v.scope(), IID: mr.IID}
+		}
+		v.ask(c, done, after, func(ctx context.Context) error { return client.MergeMergeRequest(ctx, project, mr.IID, opt) })
 	}
 	return nil
 }

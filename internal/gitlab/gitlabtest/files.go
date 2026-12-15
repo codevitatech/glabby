@@ -96,3 +96,21 @@ func (f *Fake) ListImageTags(ctx context.Context, repositoryID string, opt gitla
 	}
 	return f.ListImageTagsFn(ctx, repositoryID, opt)
 }
+
+// MergeRequestDetail records the call and runs MergeRequestDetailFn when set.
+func (f *Fake) MergeRequestDetail(ctx context.Context, project string, iid int) (model.MergeRequestDetail, error) {
+	f.record("MergeRequestDetail")
+	if f.MergeRequestDetailFn == nil {
+		return model.MergeRequestDetail{}, nil
+	}
+	return f.MergeRequestDetailFn(ctx, project, iid)
+}
+
+// MergeRequestDiffs records the call and runs MergeRequestDiffsFn when set.
+func (f *Fake) MergeRequestDiffs(ctx context.Context, project string, iid int) (model.MergeRequestDiffs, error) {
+	f.record("MergeRequestDiffs")
+	if f.MergeRequestDiffsFn == nil {
+		return model.MergeRequestDiffs{}, nil
+	}
+	return f.MergeRequestDiffsFn(ctx, project, iid)
+}

@@ -14,11 +14,13 @@ const (
 	AIHandoff = "ai-handoff"
 	// FailurePrompt names the failure-prompt experiment.
 	FailurePrompt = "failure-prompt"
+	// Play enables :play, the game while a pipeline runs.
+	Play = "play"
 )
 
 // Known returns every experiment name, sorted.
 func Known() []string {
-	return []string{AIHandoff, Celebrate, FailurePrompt}
+	return []string{AIHandoff, Celebrate, FailurePrompt, Play}
 }
 
 // Parse splits names into the set of known experiments and the unknown names

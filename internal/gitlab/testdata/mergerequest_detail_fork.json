@@ -1,0 +1,29 @@
+{
+  "data": {
+    "project": {
+      "mergeRequest": {
+        "state": "merged",
+        "description": "Fix webhook signature verification.",
+        "webUrl": "https://gitlab.example/acme/payments/-/merge_requests/43",
+        "sourceProject": {
+          "fullPath": "dana/payments"
+        },
+        "targetProject": {
+          "fullPath": "acme/payments"
+        },
+        "diffStatsSummary": {
+          "additions": 7,
+          "deletions": 2,
+          "fileCount": 1
+        },
+        "diffStats": [
+          {
+            "path": "internal/webhook/verify.go",
+            "additions": 7,
+            "deletions": 2
+          }
+        ]
+      }
+    }
+  }
+}

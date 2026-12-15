@@ -714,6 +714,9 @@ func (s *Shell) popTop() (tea.Cmd, bool) {
 	if len(s.stack) <= 1 {
 		return nil, false
 	}
+	if l, ok := s.top().(Leaver); ok {
+		l.Leave()
+	}
 	return s.setStack(append([]View{}, s.stack[:len(s.stack)-1]...), false), true
 }
 
@@ -731,6 +734,9 @@ func (s *Shell) key(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "ctrl+c":
 		return s, tea.Quit
 	case ":":
+		if p, ok := s.top().(Pauser); ok {
+			p.Pause()
+		}
 		s.paletteOpen, s.query, s.paletteErr = true, "", ""
 		return s, nil
 	case "esc":
@@ -752,15 +758,15 @@ func (s *Shell) paletteKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 			s.query = string(r[:len(r)-1])
 		}
 	case tea.KeyTab:
-		if c := exactCommand(s.query, builtinCommands()); c != nil {
+		if c := exactCommand(s.query, s.commands()); c != nil {
 			s.query = c.Name
 		} else if ms := Match(s.query, s.mods); len(ms) > 0 {
 			s.query = ms[0].Name
-		} else if cs := MatchCommands(s.query, builtinCommands()); len(cs) > 0 {
+		} else if cs := MatchCommands(s.query, s.commands()); len(cs) > 0 {
 			s.query = cs[0].Name
 		}
 	case tea.KeyEnter:
-		cmds := builtinCommands()
+		cmds := s.commands()
 		if c := exactCommand(s.query, cmds); c != nil {
 			s.paletteOpen = false
 			return s, c.Run(s)
@@ -909,6 +915,9 @@ func (s *Shell) separator() string {
 		return ""
 	}
 	if !s.isBusy() {
+		if on, moving := s.decemberLights(); on {
+			return LightRule(s.width, s.frame, moving)
+		}
 		return theme.Border.Render(strings.Repeat("─", s.width))
 	}
 	segW := min(sweepWidth, s.width)
@@ -944,7 +953,7 @@ func (s *Shell) View() string {
 	}
 	body = body[:bodyH]
 	if s.paletteOpen {
-		for i, l := range renderPalette(s.query, s.paletteErr, s.mods, builtinCommands(), s.width) {
+		for i, l := range renderPalette(s.query, s.paletteErr, s.mods, s.commands(), s.width) {
 			if i < bodyH {
 				body[i] = l
 			}

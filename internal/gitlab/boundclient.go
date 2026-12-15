@@ -92,6 +92,14 @@ func (b boundClient) ListMergeRequests(ctx context.Context, project string, opt 
 	return wrap2(b.c.ListMergeRequests(ctx, project, opt))
 }
 
+func (b boundClient) MergeRequestDetail(ctx context.Context, project string, iid int) (model.MergeRequestDetail, error) {
+	return wrap2(b.c.MergeRequestDetail(ctx, project, iid))
+}
+
+func (b boundClient) MergeRequestDiffs(ctx context.Context, project string, iid int) (model.MergeRequestDiffs, error) {
+	return wrap2(b.c.MergeRequestDiffs(ctx, project, iid))
+}
+
 func (b boundClient) ApproveMergeRequest(ctx context.Context, project string, iid int) error {
 	return wrap1(b.c.ApproveMergeRequest(ctx, project, iid))
 }

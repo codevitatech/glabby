@@ -6,6 +6,50 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
+### Added
+
+- Merge requests: `enter` opens an overview (state, branches, approvals,
+  pipeline, labels, the start of the description and the changed files with
+  their `+`/`−` counts), read once when it opens and never polled; `p` still
+  opens the pipeline.
+- A full-screen diff of each file with old and new line numbers: `n`/`N` move
+  between hunks, `]`/`[` between files. Diff text is cleaned like job logs.
+- `o` opens the merge request or the file in the browser, only for an https
+  link on the context's server; otherwise the link is copied.
+- Labs, `ai-handoff`: `P` on a merge request's overview builds a redacted
+  review prompt for your AI tool. Files that usually hold secrets are left out
+  unless you choose them, and nothing is posted to GitLab.
+- Labs, `play`: `:play` on a running pipeline opens Friday 17:00, a one-minute
+  lane game that follows the pipeline without extra requests and stops with a
+  result card when it finishes.
+- Labs, `celebrate`: in December the first passed pipeline of the day also
+  strings coloured lights along the rule under the header. They chase while the
+  carol plays and stay lit for the rest of the day; while the carol plays they
+  also run along the stage arrows of a pipeline graph.
+
+### Changed
+
+- Release builds can now send the anonymous daily counts described in
+  PRIVACY.md, but only after you say yes when glabby asks at the first start.
+  Until then nothing is sent, and `--no-telemetry` or `DO_NOT_TRACK=1` still
+  turn it off.
+
+### Security
+
+- A link is opened in the browser only when it is an https link on the
+  context's server and contains no characters a shell or `cmd` could act on;
+  otherwise it is copied. This closes a way to run a command through a crafted
+  link on WSL.
+- More files that usually hold secrets are left out of AI review prompts
+  unless you choose them.
+
+### Fixed
+
+- Opening the overview of a large merge request no longer freezes the screen.
+- On WSL without `xdg-open`, links open in the Windows browser.
+
 ## [1.1.3] - 2026-12-15
 
 ### Security

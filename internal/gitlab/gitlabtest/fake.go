@@ -38,6 +38,8 @@ type Fake struct {
 	RepositoryFileFn        func(ctx context.Context, project, path, ref string, limit int64) ([]byte, error)
 	CommitChangedFilesFn    func(ctx context.Context, project, sha string) ([]string, error)
 	ListMergeRequestsFn     func(ctx context.Context, project string, opt gitlab.ListMergeRequestsOptions) (model.Page[model.MergeRequest], error)
+	MergeRequestDetailFn    func(ctx context.Context, project string, iid int) (model.MergeRequestDetail, error)
+	MergeRequestDiffsFn     func(ctx context.Context, project string, iid int) (model.MergeRequestDiffs, error)
 	ApproveMergeRequestFn   func(ctx context.Context, project string, iid int) error
 	UnapproveMergeRequestFn func(ctx context.Context, project string, iid int) error
 	MergeMergeRequestFn     func(ctx context.Context, project string, iid int, opt gitlab.MergeOptions) error

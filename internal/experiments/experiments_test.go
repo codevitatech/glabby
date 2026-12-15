@@ -7,7 +7,7 @@ import (
 
 func TestKnownSorted(t *testing.T) {
 	k := Known()
-	if !slices.IsSorted(k) || !slices.Contains(k, Celebrate) {
+	if !slices.IsSorted(k) || !slices.Contains(k, Celebrate) || !slices.Contains(k, Play) {
 		t.Fatalf("Known() = %v", k)
 	}
 }

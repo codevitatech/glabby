@@ -278,7 +278,7 @@ func TestMRSearchFiltersRows(t *testing.T) {
 	}
 }
 
-func TestMREnterOpensPipeline(t *testing.T) {
+func TestMREnterOpensOverviewAndPOpensPipeline(t *testing.T) {
 	v := loaded(newTestView(&gitlabtest.Fake{}, true), fixtures())
 	_, cmd := key(v, "enter")
 	ms := uitest.Msgs(cmd)
@@ -289,12 +289,20 @@ func TestMREnterOpensPipeline(t *testing.T) {
 	if !ok {
 		t.Fatalf("msg = %T", ms[0])
 	}
-	if got := push.View.Title(); got != "#132" {
-		t.Fatalf("pushed view title = %q, want #132", got)
+	if got := push.View.Title(); got != "!52" {
+		t.Fatalf("pushed view title = %q, want !52", got)
+	}
+	_, cmd = key(v, "p")
+	ms = uitest.Msgs(cmd)
+	if len(ms) != 1 {
+		t.Fatalf("msgs = %v", ms)
+	}
+	if push, ok = ms[0].(ui.PushMsg); !ok || push.View.Title() != "#132" {
+		t.Fatalf("p pushed %T, want the pipeline #132", ms[0])
 	}
 	// MR 51 has no pipeline
 	v = press(v, "j")
-	_, cmd = key(v, "enter")
+	_, cmd = key(v, "p")
 	if got := toasts(cmd); len(got) != 1 || got[0] != "no pipeline" {
 		t.Fatalf("toasts = %v", got)
 	}
@@ -615,7 +623,7 @@ func TestMRPipelineNeedsIID(t *testing.T) {
 	mrs := fixtures()
 	mrs[0].Pipeline.IID = 0
 	v := loaded(newTestView(&gitlabtest.Fake{}, true), mrs)
-	_, cmd := key(v, "enter")
+	_, cmd := key(v, "p")
 	if got := toasts(cmd); len(got) != 1 || got[0] != "no pipeline" {
 		t.Fatalf("toasts = %v", got)
 	}

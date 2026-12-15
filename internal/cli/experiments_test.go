@@ -18,7 +18,7 @@ func expCfg(t *testing.T, body string) string {
 
 func TestExperimentalFlagUnknownErrors(t *testing.T) {
 	_, _, err := resolveExperiments([]string{"celebrate", "bogus\x1b[31m"}, expCfg(t, ""))
-	if err == nil || !strings.Contains(err.Error(), "bogus") || !strings.Contains(err.Error(), "(known: ai-handoff, celebrate, failure-prompt)") || strings.Contains(err.Error(), "\x1b") {
+	if err == nil || !strings.Contains(err.Error(), "bogus") || !strings.Contains(err.Error(), "(known: ai-handoff, celebrate, failure-prompt, play)") || strings.Contains(err.Error(), "\x1b") {
 		t.Fatalf("err = %v", err)
 	}
 }

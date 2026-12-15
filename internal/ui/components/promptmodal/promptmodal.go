@@ -16,7 +16,6 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"gitlab.com/codevita-solutions/glabby/internal/aihandoff"
-	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 	"gitlab.com/codevita-solutions/glabby/internal/model"
 	"gitlab.com/codevita-solutions/glabby/internal/prompt"
 	"gitlab.com/codevita-solutions/glabby/internal/ui"
@@ -131,17 +130,7 @@ func (m *Model) tool() string {
 	return m.deps.AI.Tool
 }
 
-// helpLine explains where the prompt goes when the user presses a.
-func (m *Model) helpLine() string {
-	dir := "a new empty folder"
-	if m.deps.AI.InStartDir {
-		if wd, err := getwd(); err == nil {
-			dir = fsutil.Tilde(wd)
-		}
-	}
-	tool := m.tool()
-	return fmt.Sprintf("a hands this text to %s in %s; if %s uses a remote model, the text leaves this machine.", tool, dir, tool)
-}
+func (m *Model) helpLine() string { return helpLine(m.deps) }
 
 // ReturnMsg turns the result of a finished AI tool session into a toast message.
 // A clean exit gives nil; a tool that ran and failed gives its status; anything
@@ -165,13 +154,7 @@ func (m *Model) ask() (cmd tea.Cmd, started bool) {
 		}
 		return ui.Toast(ui.ErrText(err)), false
 	}
-	dir := "" // the session makes its own empty temp folder unless InStartDir
-	if m.deps.AI.InStartDir {
-		if dir, err = getwd(); err != nil {
-			return ui.Toast(ui.ErrText(err)), false
-		}
-	}
-	return tea.Exec(m.deps.AI.Session(res.Text, dir), ReturnMsg), true
+	return startSession(m.deps, res.Text)
 }
 
 // Result returns the current redacted prompt and its statistics.
@@ -353,9 +336,7 @@ func (m *Model) View(width, height int) string {
 	preview := strings.Split(strings.TrimSuffix(result.Text, "\n"), "\n")
 	var help []string
 	if m.help && m.tool() != "" {
-		for _, line := range frame.Wrap(m.helpLine(), boxW-4) {
-			help = append(help, theme.Dim.Render(line))
-		}
+		help = helpRows(m.deps, boxW)
 	}
 	available := max(height-9-len(help), 1)
 	m.offset = min(m.offset, max(len(preview)-available, 0))
@@ -396,14 +377,7 @@ func (m *Model) toggleRow() string {
 	}, "  ")
 }
 
-func (m *Model) keyRow() string {
-	hints := m.Hints()
-	parts := make([]string, 0, len(hints))
-	for _, hint := range hints {
-		parts = append(parts, theme.Key.Render(hint.Key)+" "+hint.Label)
-	}
-	return strings.Join(parts, "  ")
-}
+func (m *Model) keyRow() string { return keyRow(m.Hints()) }
 
 var (
 	jobIndexSuffix  = regexp.MustCompile(`\s+\d+/\d+$`)

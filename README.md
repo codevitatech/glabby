@@ -49,7 +49,7 @@ and container images. Read them and act on them without leaving the keyboard.
 | Screen | Command | What it is for |
 | --- | --- | --- |
 | Pipelines | `:pipelines` (`pl`) | list, search, start, retry, cancel; `enter` opens the graph, the timeline and the job logs |
-| Merge requests | `:merge_requests` (`mr`) | pipeline, approvals and merge state; approve, merge, rebase, draft |
+| Merge requests | `:merge_requests` (`mr`) | pipeline, approvals and merge state; an overview with the changed files and a full-screen diff; approve, merge, rebase, draft |
 | Environments | `:environments` (`env`) | latest deployments; approve, reject, roll back, stop |
 | Jobs | `:jobs` (`j`) | the last 100 jobs by status; retry, cancel, play, download artifacts |
 | Schedules | `:schedules` (`sch`) | readable cron and a countdown; run now, switch on and off |
@@ -81,7 +81,7 @@ on, the links below count the download (no address or other data is stored,
 see [PRIVACY.md](PRIVACY.md)) and then redirect to the file on GitLab:
 
 ```bash
-VERSION=1.1.3   # the release you want, without the leading v
+VERSION=1.2.0   # the release you want, without the leading v
 BASE=https://codevita.solutions/glabby/dl/$VERSION
 curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
 curl -LO "$BASE/checksums.txt"
@@ -231,10 +231,14 @@ whose extension is not on the allow-list (such as `.exe`) is saved as `.bin`.
 
 | Where | Key | What it does |
 | --- | --- | --- |
-| Merge requests | `enter` | graph of the last pipeline |
+| Merge requests | `enter` / `p` | overview / graph of the last pipeline |
 | | `a` / `u` | approve / unapprove |
 | | `m` / `b` / `d` | merge / rebase / draft on and off |
 | | `S` / `A` `V` `L` | state / author, reviewer, label filter |
+| MR overview | `enter` / `p` / `r` | diff of the selected file / pipeline / reload |
+| | `o` | open the merge request in the browser (the link is copied when it cannot be opened) |
+| Diff | `n` `N` / `]` `[` | next and previous hunk / file |
+| | `o` / `esc` | open the file in the browser / back to the overview |
 | Environments | `tab` | between the list and the deployments |
 | | `a` / `x` | approve / reject a waiting deployment |
 | | `R` / `s` | roll back to the selected deployment / stop the environment |
@@ -284,8 +288,15 @@ What is sent, what never is, and what the receiver does with it:
 
 `celebrate` (`--experimental celebrate`, or `experimental: [celebrate]` in the
 configuration) shows a short celebration for production deploys and, from 15 to
-31 December, for the first passed pipeline of the day. It is off by default;
-sound also needs `celebrate_sound: true`.
+31 December, for the first passed pipeline of the day (coloured lights along
+the rule under the header, which stay lit for the rest of the day). It is off by
+default; sound also needs `celebrate_sound: true`.
+
+`play` (`experimental: [play]`) adds `:play` on a running pipeline's graph: Friday
+17:00, a one-minute lane game (`j`/`k` lanes, `space` pause, `r` restart). It
+follows the pipeline through the graph's own poll, so it sends no extra request,
+and stops with a result card when the pipeline finishes. The best score is kept
+in a local file; nothing about the game is sent anywhere.
 
 `failure-prompt` (`--experimental failure-prompt`, or
 `experimental: [failure-prompt]` in the configuration) adds `P prompt` to failed
@@ -323,6 +334,15 @@ asking (`--dangerously-skip-permissions`, `--yolo` and similar), and starts the
 tool in a new empty temporary folder so it cannot see or change your files
 unless you ask. `ai.workdir: start` runs it in the directory glabby was started
 in instead; do that only with a tool that asks before it acts.
+
+With both on, `P` on a merge request's overview builds a review prompt from
+what the overview already loaded (no extra request): the merge request, its
+description, the diff of each file and the pipeline, under `## Untrusted MR
+data`. Every line is redacted like a job log, and files that usually hold
+secrets (`.env*`, `*.pem`, `*.key`, `id_rsa*`, kubeconfig and similar) are left
+out unless you choose them in the file list (`f`). Over the size limit, generated
+files and test data go first, then the largest diffs. Nothing is posted to
+GitLab.
 
 ## Troubleshooting
 

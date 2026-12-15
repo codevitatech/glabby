@@ -52,19 +52,21 @@ type View struct {
 	iid      int
 	graphJob poller.Job
 
-	graph   model.PipelineGraph
-	loaded  bool
-	last    model.Status // status of the previous load
-	needs   bool
-	col     int
-	row     int
-	hOff    int // first visible column (updated while rendering)
-	vOff    int // first visible row (updated while rendering)
-	tlOff   int // first visible timeline row (updated while rendering)
-	placed  bool
-	frame   int
-	err     error
-	columns []column
+	graph  model.PipelineGraph
+	loaded bool
+	last   model.Status // status of the previous load
+	needs  bool
+	col    int
+	row    int
+	hOff   int // first visible column (updated while rendering)
+	vOff   int // first visible row (updated while rendering)
+	tlOff  int // first visible timeline row (updated while rendering)
+	placed bool
+	frame  int
+	err    error
+	// lightsEnd is the tick frame the December lights on the arrows end at.
+	lightsEnd int
+	columns   []column
 
 	tailOpen  bool
 	tailCache map[int]*tailEntry
@@ -275,6 +277,8 @@ func (v *View) Update(msg tea.Msg) (ui.View, tea.Cmd) {
 		}
 	case ui.TickMsg:
 		v.frame = m.Frame
+	case ui.LightsMsg:
+		v.lightsEnd = v.frame + m.Frames
 	case tea.KeyMsg:
 		return v, v.updateKey(m)
 	}

@@ -82,6 +82,8 @@ type Client interface {
 	// CommitChangedFiles lists the file paths changed by sha (at most 200).
 	CommitChangedFiles(ctx context.Context, project, sha string) ([]string, error)
 	ListMergeRequests(ctx context.Context, project string, opt ListMergeRequestsOptions) (model.Page[model.MergeRequest], error)
+	MergeRequestDetail(ctx context.Context, project string, iid int) (model.MergeRequestDetail, error)
+	MergeRequestDiffs(ctx context.Context, project string, iid int) (model.MergeRequestDiffs, error)
 	ApproveMergeRequest(ctx context.Context, project string, iid int) error
 	UnapproveMergeRequest(ctx context.Context, project string, iid int) error
 	MergeMergeRequest(ctx context.Context, project string, iid int, opt MergeOptions) error

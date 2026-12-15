@@ -42,6 +42,8 @@ func jsonCalls(c Client) map[string]func() error {
 		"ProjectCIConfigPath":   func() error { return e(c.ProjectCIConfigPath(ctx, p)) },
 		"CommitChangedFiles":    func() error { return e(c.CommitChangedFiles(ctx, p, "deadbeef")) },
 		"ListMergeRequests":     func() error { return e(c.ListMergeRequests(ctx, p, ListMergeRequestsOptions{})) },
+		"MergeRequestDetail":    func() error { return e(c.MergeRequestDetail(ctx, p, 1)) },
+		"MergeRequestDiffs":     func() error { return e(c.MergeRequestDiffs(ctx, p, 1)) },
 		"ApproveMergeRequest":   func() error { return c.ApproveMergeRequest(ctx, p, 1) },
 		"UnapproveMergeRequest": func() error { return c.UnapproveMergeRequest(ctx, p, 1) },
 		"MergeMergeRequest":     func() error { return c.MergeMergeRequest(ctx, p, 1, MergeOptions{}) },

@@ -80,10 +80,24 @@ func unsafeMap(v reflect.Value, path string) (string, string) {
 	return "", ""
 }
 
+// layoutField reports a field that keeps line breaks on purpose: the
+// description of a merge request and the diff of a file.
+func layoutField(path, name string) bool {
+	return (name == "Diff" && strings.HasPrefix(path, "merge request diffs.Files[")) ||
+		(name == "Description" && strings.HasPrefix(path, "merge request detail"))
+}
+
 func unsafeFields(v reflect.Value, path string) (string, string) {
 	for i := range v.NumField() {
 		f := v.Type().Field(i)
 		if !f.IsExported() || f.Name == "Next" { // a page cursor is sent back raw and never drawn
+			continue
+		}
+		if layoutField(path, f.Name) && v.Field(i).Kind() == reflect.String {
+			// Multi-line text (cleanKeepLayout): LF and tab stay, nothing else unsafe may.
+			if b := safecheck.Text(strings.NewReplacer("\n", "", "\t", "").Replace(v.Field(i).String())); b != "" {
+				return path + "." + f.Name + " = " + fmt.Sprintf("%q", v.Field(i).String()), b
+			}
 			continue
 		}
 		if p, b := unsafeString(v.Field(i), path+"."+v.Type().Field(i).Name); b != "" {
@@ -270,6 +284,12 @@ func fuzzCases() []sanitiseCase {
 		}},
 		sanitiseCase{name: "subgroups", rest: "groups.json", call: func(c Client) (any, error) { return c.ListGroups(ctx, "g", "") }},
 		sanitiseCase{name: "protected environments", prot: "protected_environments.json", call: func(c Client) (any, error) { return c.ListEnvironments(ctx, testProject) }},
+		sanitiseCase{name: "merge request detail", gql: "mergerequest_detail.json", call: func(c Client) (any, error) {
+			return c.MergeRequestDetail(ctx, testProject, 1)
+		}},
+		sanitiseCase{name: "merge request diffs", rest: "mergerequest_diffs_page1.json", call: func(c Client) (any, error) {
+			return c.MergeRequestDiffs(ctx, testProject, 1)
+		}},
 		sanitiseCase{name: "rollback", rest: "job_rest.json", call: func(c Client) (any, error) {
 			return c.RollbackDeployment(ctx, testProject, model.Deployment{DeployableJobID: 7})
 		}},

@@ -199,7 +199,7 @@ func (v *View) graphLines(width, graphH int, deps depRelations) []string {
 		}
 		rendered = append(rendered, renderColumn(v.columns[i], w, sel, v.vOff, rows, v.frame, deps))
 	}
-	out := joinColumns(rendered, w)
+	out := joinColumns(rendered, w, v.frame < v.lightsEnd, v.frame, v.hOff)
 	if scrolling {
 		left, right := " ", " "
 		if v.hOff > 0 {

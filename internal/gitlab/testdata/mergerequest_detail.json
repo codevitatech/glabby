@@ -1,0 +1,39 @@
+{
+  "data": {
+    "project": {
+      "mergeRequest": {
+        "state": "opened",
+        "description": "Retry transient 429 responses from the gateway.\n\n- Back off with jitter\n- Record attempts",
+        "webUrl": "https://gitlab.example/acme/payments/-/merge_requests/42",
+        "sourceProject": {
+          "fullPath": "acme/payments"
+        },
+        "targetProject": {
+          "fullPath": "acme/payments"
+        },
+        "diffStatsSummary": {
+          "additions": 24,
+          "deletions": 5,
+          "fileCount": 3
+        },
+        "diffStats": [
+          {
+            "path": "internal/gateway/charge.go",
+            "additions": 18,
+            "deletions": 4
+          },
+          {
+            "path": "internal/gateway/charge_test.go",
+            "additions": 6,
+            "deletions": 0
+          },
+          {
+            "path": "internal/gateway/legacy.go",
+            "additions": 0,
+            "deletions": 1
+          }
+        ]
+      }
+    }
+  }
+}

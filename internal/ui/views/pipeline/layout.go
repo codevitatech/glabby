@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"gitlab.com/codevita-solutions/glabby/internal/model"
+	"gitlab.com/codevita-solutions/glabby/internal/ui"
 	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
 	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
 )
@@ -474,8 +475,10 @@ func titleWithIcon(c column, frame int) string {
 }
 
 // joinColumns lays the rendered columns side by side with arrows on the first
-// job row (line index 3) and pads to the tallest column.
-func joinColumns(cols [][]string, w int) []string {
+// job row (line index 3) and pads to the tallest column. With lit, each arrow
+// carries a December bulb whose colours flow along the arrows at tick frame;
+// off is the first visible column, so scrolling keeps each bulb's colour.
+func joinColumns(cols [][]string, w int, lit bool, frame, off int) []string {
 	height := 0
 	for _, c := range cols {
 		height = max(height, len(c))
@@ -486,7 +489,7 @@ func joinColumns(cols [][]string, w int) []string {
 		var b strings.Builder
 		for i, c := range cols {
 			if i > 0 {
-				b.WriteString(columnGap(y))
+				b.WriteString(columnGap(y, off+i, lit, frame))
 			}
 			if y < len(c) {
 				b.WriteString(c[y])
@@ -499,9 +502,13 @@ func joinColumns(cols [][]string, w int) []string {
 	return out
 }
 
-// columnGap is the space between two columns; the arrow sits on the header row.
-func columnGap(y int) string {
+// columnGap is the space before column i; the arrow sits on the header row.
+// Lit, the arrow's wire is a bulb: " •▶ ".
+func columnGap(y, i int, lit bool, frame int) string {
 	if y == frameRows-1 {
+		if lit {
+			return " " + ui.LightBulb(i, frame, 1, true) + theme.Dim.Render("▶ ")
+		}
 		return theme.Dim.Render(" ─▶ ")
 	}
 	return strings.Repeat(" ", gapW)

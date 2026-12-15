@@ -204,6 +204,8 @@ func driveCalls() map[string]func(ctx context.Context, c Client) {
 		"ListMergeRequests": func(ctx context.Context, c Client) {
 			_, _ = c.ListMergeRequests(ctx, "g/p", ListMergeRequestsOptions{})
 		},
+		"MergeRequestDetail":    func(ctx context.Context, c Client) { _, _ = c.MergeRequestDetail(ctx, "g/p", 1) },
+		"MergeRequestDiffs":     func(ctx context.Context, c Client) { _, _ = c.MergeRequestDiffs(ctx, "g/p", 1) },
 		"ApproveMergeRequest":   func(ctx context.Context, c Client) { _ = c.ApproveMergeRequest(ctx, "g/p", 1) },
 		"UnapproveMergeRequest": func(ctx context.Context, c Client) { _ = c.UnapproveMergeRequest(ctx, "g/p", 1) },
 		"MergeMergeRequest":     func(ctx context.Context, c Client) { _ = c.MergeMergeRequest(ctx, "g/p", 1, MergeOptions{}) },

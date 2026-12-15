@@ -39,7 +39,7 @@ glabby, gün boyu açık tuttuğunuz GitLab sayfalarını tek bir terminalde top
 | Ekran | Komut | Ne işe yarar |
 | --- | --- | --- |
 | Pipeline'lar | `:pipelines` (`pl`) | listele, ara, başlat, retry, cancel; `enter` grafiği, zaman çizelgesini ve job loglarını açar |
-| Merge request'ler | `:merge_requests` (`mr`) | pipeline, onay ve merge durumu; onay, merge, rebase, draft |
+| Merge request'ler | `:merge_requests` (`mr`) | pipeline, onay ve merge durumu; değişen dosyalarla özet ve tam ekran diff; onay, merge, rebase, draft |
 | Environment'lar | `:environments` (`env`) | son deployment'lar; onay, ret, rollback, durdurma |
 | Job'lar | `:jobs` (`j`) | duruma göre son 100 job; retry, cancel, play, artifact indirme |
 | Zamanlamalar | `:schedules` (`sch`) | okunur cron ve geri sayım; şimdi çalıştır, aç/kapat |
@@ -55,7 +55,7 @@ glabby, gün boyu açık tuttuğunuz GitLab sayfalarını tek bir terminalde top
 Sisteminize uygun arşivi indirin (linux, darwin, windows; amd64, arm64), `checksums.txt` ile karşılaştırın ve `glabby` ikilisini `PATH` içinde bir yere koyun. v1.1.0 ve sonrasında aşağıdaki bağlantılar indirmeyi sayar (adres ya da başka bir veri saklanmaz, bkz. [PRIVACY.md](PRIVACY.md)) ve dosyaya GitLab'a yönlendirir:
 
 ```bash
-VERSION=1.1.3   # istediğiniz sürüm, başında v olmadan
+VERSION=1.2.0   # istediğiniz sürüm, başında v olmadan
 BASE=https://codevita.solutions/glabby/dl/$VERSION
 curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
 curl -LO "$BASE/checksums.txt"
@@ -278,7 +278,8 @@ Merge request'ler (`:merge_requests` / `:mr`; açık MR'lar, pipeline durumu, on
 
 | Tuş | İşlev |
 | --- | --- |
-| `enter` | MR'ın son pipeline'ının grafiğini aç |
+| `enter` | MR özetini aç: durum, branch'ler, onaylar, pipeline, açıklama ve değişen dosyalar |
+| `p` | MR'ın son pipeline'ının grafiğini aç |
 | `a` / `u` | Onayla / onayı geri al |
 | `m` | Merge formu (squash, kaynak branch'i sil, pipeline geçince merge et), sonra onay |
 | `b` | Rebase |
@@ -286,6 +287,16 @@ Merge request'ler (`:merge_requests` / `:mr`; açık MR'lar, pipeline durumu, on
 | `S` | Durum filtresini değiştir (open, merged, closed, all) |
 | `A` / `V` / `L` | Yazar / reviewer / label filtresi |
 | `/` | Başlık, branch, yazar ya da `!iid` içinde ara |
+
+MR özeti ve diff:
+
+| Tuş | İşlev |
+| --- | --- |
+| `enter` | Seçili dosyanın tam ekran diff'ini aç |
+| `p` / `r` | Pipeline / yeniden oku |
+| `o` | MR'ı ya da dosyayı tarayıcıda aç (açılamazsa link kopyalanır) |
+| `n` `N` / `]` `[` | Diff'te sonraki ve önceki hunk / dosya |
+| `esc` | Diff'ten özete, özetten listeye dön |
 
 Environment'lar (`:environments` / `:env`; altta deployment geçmişi ve onay kutusu):
 
@@ -462,7 +473,9 @@ Apache License 2.0. Ayrıntılar [LICENSE](LICENSE) ve [NOTICE](NOTICE) dosyalar
 
 Deneysel özellikler `config.yaml` içindeki `experimental: [isim, ...]` anahtarıyla ya da yinelenebilir `--experimental İSİM` bayrağıyla açılır. Varsayılan olarak hiçbiri açık değildir. Bilinmeyen bir bayrak değeri başlangıçta hata verir; config içindeki bilinmeyen isim uyarı olarak gösterilir ve yok sayılır.
 
-`celebrate`: production'a başarılı bir deploy olduğunda (`:environments` ekranında ortam adının üzerinden geçen bir parıltı ve `✓ production deployed <ref>` bildirimi) ve 15-31 Aralık arasında günün ilk başarılı pipeline'ında (üst çubukta kar taneleri) kısa bir kutlama gösterir. Her kutlama 10 dakikada en fazla bir kez oynar. Ses için ek olarak `celebrate_sound: true` gerekir; `--no-bell` sesi her zaman kapatır, SSH oturumunda ses hiç çalmaz. Ses sistemdeki çalıcıyla (`powershell`, `afplay`, `aplay` ya da `paplay`) çalınır; melodiler kodda nota olarak tutulur, hiçbir ses dosyası gönderilmez.
+`celebrate`: production'a başarılı bir deploy olduğunda (`:environments` ekranında ortam adının üzerinden geçen bir parıltı ve `✓ production deployed <ref>` bildirimi) ve 15-31 Aralık arasında günün ilk başarılı pipeline'ında (üst çubukta kar taneleri ve başlığın altındaki çizgide gün boyu yanan renkli ışıklar) kısa bir kutlama gösterir. Her kutlama 10 dakikada en fazla bir kez oynar. Ses için ek olarak `celebrate_sound: true` gerekir; `--no-bell` sesi her zaman kapatır, SSH oturumunda ses hiç çalmaz. Ses sistemdeki çalıcıyla (`powershell`, `afplay`, `aplay` ya da `paplay`) çalınır; melodiler kodda nota olarak tutulur, hiçbir ses dosyası gönderilmez.
+
+`play` (`experimental: [play]`): çalışan bir pipeline'ın grafiğinde `:play` ile Friday 17:00'ı açar; bir dakikalık bir şerit oyunu (`j`/`k` şerit, `space` duraklat, `r` yeniden başlat). Pipeline'ı grafiğin kendi yoklamasıyla izler, ek istek göndermez; pipeline bitince bir sonuç kartıyla durur. En iyi skor yerel bir dosyada tutulur; oyunla ilgili hiçbir şey bir yere gönderilmez.
 
 `failure-prompt`: başarısız job'ların log, `:jobs` ve pipeline grafiği ekranlarına `P prompt` kısayolunu ekler. Önizleme, job logundan gizli değerleri maskelenmiş bir prompt oluşturur; prompt yalnızca `y` tuşuna basıldığında panoya kopyalanır.
 
@@ -481,3 +494,5 @@ ai:
 `a` glabby'yi askıya alır, aracı GitLab ortam değişkenleri çıkarılmış olarak çalıştırır, sonra `[ai tool exited: <durum>] press enter to return to glabby` satırını gösterir. Prompt 100 KiB ile (Windows'ta 24 KiB) sınırlıdır; yine de büyükse `a` reddedilir, `y` kopyalar. Araç uzaktaki bir modele bağlanıyorsa prompt metni makinenizden çıkar; önizleme yardımı (`?`) bunu söyler, argüman da her komut satırı argümanı gibi süreç listenizde görünür.
 
 CI logu başkasının yazdığı bir metindir; modele yönelik talimat içerebilir. glabby onu sabit bir uyarı satırının altında `## Untrusted CI data` bloğuna koyar, gizli karakterleri siler, aracın sormadan işlem yapmasına izin veren bayrakları (`--dangerously-skip-permissions`, `--yolo` ve benzerleri) reddeder ve aracı yeni, boş bir geçici klasörde başlatır; siz istemedikçe dosyalarınızı göremez ya da değiştiremez. `ai.workdir: start` onu glabby'nin başlatıldığı dizinde çalıştırır; bunu yalnızca işlem yapmadan önce soran bir araçla yapın.
+
+İkisi de açıkken bir MR'ın özetinde `P`, özetin zaten okuduğu verilerden (ek istek yok) bir review prompt'u hazırlar: MR bilgileri, açıklama, her dosyanın diff'i ve pipeline, `## Untrusted MR data` altında. Her satır job logu gibi maskelenir; genelde sır içeren dosyalar (`.env*`, `*.pem`, `*.key`, `id_rsa*`, kubeconfig ve benzerleri) dosya listesinde (`f`) siz seçmedikçe dışarıda kalır. Boyut sınırı aşılırsa önce üretilmiş dosyalar ve test verileri, sonra en büyük diff'ler çıkarılır. GitLab'e hiçbir şey yazılmaz.

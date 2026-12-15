@@ -26,7 +26,6 @@ import (
 	"gitlab.com/codevita-solutions/glabby/internal/ui/components/table"
 	"gitlab.com/codevita-solutions/glabby/internal/ui/textfmt"
 	"gitlab.com/codevita-solutions/glabby/internal/ui/theme"
-	"gitlab.com/codevita-solutions/glabby/internal/ui/views/pipeline"
 )
 
 const (
@@ -326,7 +325,8 @@ func (v *View) Hints() []ui.Hint {
 	return []ui.Hint{
 		{Key: "j/k", Label: "move"},
 		{Key: "/", Label: "search"},
-		{Key: "enter", Label: "pipeline"},
+		{Key: "enter", Label: "overview"},
+		{Key: "p", Label: "pipeline"},
 		{Key: "a", Label: "approve", Disabled: ro},
 		{Key: "u", Label: "unapprove", Disabled: ro},
 		{Key: "m", Label: "merge", Disabled: ro},
@@ -462,6 +462,8 @@ func (v *View) listKey(m tea.KeyMsg) tea.Cmd {
 		v.query = ""
 		v.cur.Clamp(len(v.visible()))
 	case "enter":
+		return v.openOverview()
+	case "p":
 		return v.openPipeline()
 	case "a":
 		return v.startApprove(false)
@@ -502,10 +504,22 @@ func (v *View) openPipeline() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	if mr.Pipeline == nil || mr.Pipeline.IID <= 0 {
-		return ui.Toast("no pipeline")
+	return pipelineCmd(v.deps, mr)
+}
+
+// openOverview pushes the overview of the selected merge request.
+func (v *View) openOverview() tea.Cmd {
+	mr, ok := v.selected()
+	if !ok {
+		return nil
 	}
-	nv := pipeline.New(v.deps, v.deps.Project, mr.Pipeline.IID)
+	nv := NewOverview(v.deps, mr)
+	nv.now = v.now
+	if v.state == "all" {
+		nv.state = ""
+	} else {
+		nv.state = v.state
+	}
 	return func() tea.Msg { return ui.PushMsg{View: nv} }
 }
 
