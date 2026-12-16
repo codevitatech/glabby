@@ -51,6 +51,7 @@ func newRig(t *testing.T, project string, v *fakeView) *consentRig {
 	mod := Module{Name: "x", New: func(Deps) View { return v }}
 	r.s = NewShell(Deps{Project: project}, []Module{mod}, "x", nil, WithConsent(r.l.save))
 	r.s.consent.now = r.clk.now
+	r.s.consent.tick = func(_ time.Duration, f func() tea.Msg) tea.Cmd { return f } // the quiet wait elapses when the cmd runs
 	r.s.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	return r
 }
@@ -69,11 +70,21 @@ func (r *consentRig) ready() {
 // press sends a key and runs the command it returns, feeding the result back.
 func (r *consentRig) press(k tea.Msg) {
 	_, cmd := r.s.Update(k)
-	if cmd == nil {
-		return
-	}
-	if msg := cmd(); msg != nil {
-		r.s.Update(msg)
+	r.run(cmd)
+}
+
+// run executes a command and feeds its message back, following the commands
+// that come out (the quiet wait, then the save).
+func (r *consentRig) run(cmd tea.Cmd) {
+	for range 4 {
+		if cmd == nil {
+			return
+		}
+		msg := cmd()
+		if msg == nil {
+			return
+		}
+		_, cmd = r.s.Update(msg)
 	}
 }
 
@@ -96,7 +107,7 @@ func TestConsentAppearsOnceTheFirstScreenIsUp(t *testing.T) {
 	if !r.isOpen() {
 		t.Fatal("not open after the first screen is up")
 	}
-	if out := uitest.Strip(r.s.View()); !strings.Contains(out, "help improve") {
+	if out := uitest.Strip(r.s.View()); !strings.Contains(out, "anonymous usage counts are on") {
 		t.Fatalf("modal not drawn:\n%s", out)
 	}
 }
@@ -121,7 +132,7 @@ func TestConsentNeverOnTopOfACapturingView(t *testing.T) {
 	if r.isOpen() {
 		t.Fatal("shown over a view that captures input")
 	}
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if r.viewKeys() == 0 {
 		t.Fatal("the capturing view did not get its key")
 	}
@@ -144,7 +155,11 @@ func TestConsentNotOverThePalette(t *testing.T) {
 func TestConsentSavesInACmdNotInUpdate(t *testing.T) {
 	r := newRig(t, "g/p", &fakeView{title: "v"})
 	r.ready()
-	_, cmd := r.s.Update(uitest.Key("y"))
+	_, cmd := r.s.Update(uitest.Key("enter"))
+	if len(r.l.got()) != 0 || !r.isOpen() {
+		t.Fatal("the answer is tentative: nothing saved and still open until the quiet wait ends")
+	}
+	_, cmd = r.s.Update(cmd()) // the quiet wait ends
 	if len(r.l.got()) != 0 {
 		t.Fatal("save ran inside Update")
 	}
@@ -157,13 +172,96 @@ func TestConsentSavesInACmdNotInUpdate(t *testing.T) {
 	if got := r.l.got(); len(got) != 1 || !got[0] {
 		t.Fatalf("saves = %v, want [true]", got)
 	}
-	if r.s.toast != "✓ telemetry on · see what is sent: glabby telemetry show" {
+	if r.s.toast != "✓ usage counts on · turn off: glabby telemetry off" {
 		t.Fatalf("toast %q", r.s.toast)
 	}
 }
 
-func TestConsentNoEscAndEnterSaveOff(t *testing.T) {
-	for _, k := range []string{"n", "esc", "enter"} {
+// An enter followed at once by another key (a stalled event loop, a paste that
+// starts with CR) is a burst, not an answer.
+func TestNoticeBurstAfterEnterCancels(t *testing.T) {
+	r := newRig(t, "g/p", &fakeView{title: "v"})
+	r.ready()
+	_, commit := r.s.Update(uitest.Key("enter"))
+	r.press(uitest.Key("f")) // same instant
+	r.run(commit)            // the wait ends; the answer was cancelled
+	if got := r.l.got(); len(got) != 0 || !r.isOpen() {
+		t.Fatalf("a burst answered: saves %v open %v", got, r.isOpen())
+	}
+	if !strings.Contains(r.text(), "wait a second, then press enter") {
+		t.Fatalf("no hint after the cancelled answer:\n%s", r.text())
+	}
+	// A deliberate enter after the silence still works.
+	r.clk.advance(consentAfterIgnored)
+	r.press(uitest.Key("enter"))
+	if got := r.l.got(); len(got) != 1 || !got[0] {
+		t.Fatalf("saves %v, want one yes", got)
+	}
+}
+
+func TestNoticeEnterAloneCommitsAfterTheWait(t *testing.T) {
+	r := newRig(t, "g/p", &fakeView{title: "v"})
+	r.ready()
+	_, commit := r.s.Update(uitest.Key("enter"))
+	if len(r.l.got()) != 0 {
+		t.Fatal("saved before the quiet wait ended")
+	}
+	r.run(commit)
+	if got := r.l.got(); len(got) != 1 || !got[0] {
+		t.Fatalf("saves %v, want one yes", got)
+	}
+}
+
+// ctrl+c inside the quiet wait quits without saving: the commit tick that was
+// already on its way finds no pending answer.
+func TestNoticeCtrlCCancelsAPendingAnswer(t *testing.T) {
+	r := newRig(t, "g/p", &fakeView{title: "v"})
+	r.ready()
+	_, commit := r.s.Update(uitest.Key("enter"))
+	if _, quit := r.s.Update(tea.KeyMsg{Type: tea.KeyCtrlC}); quit == nil {
+		t.Fatal("ctrl+c did not quit")
+	}
+	r.run(commit)
+	if got := r.l.got(); len(got) != 0 {
+		t.Fatalf("saves %v after ctrl+c, want none", got)
+	}
+}
+
+// At the minimum size the whole notice, buttons included, is on screen and
+// can be answered.
+func TestNoticeFitsTheMinimumSize(t *testing.T) {
+	r := newRig(t, "g/p", &fakeView{title: "v"})
+	r.s.Update(tea.WindowSizeMsg{Width: minWidth, Height: minHeight})
+	r.tick()
+	r.s.View()
+	out := r.text()
+	for _, want := range []string{"turn off", "ok, continue", "anonymous usage counts are on"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("%q missing at %dx%d:\n%s", want, minWidth, minHeight, out)
+		}
+	}
+	r.clk.advance(2 * time.Second)
+	r.press(uitest.Key("enter"))
+	if got := r.l.got(); len(got) != 1 || !got[0] {
+		t.Fatalf("saves %v, want one yes", got)
+	}
+}
+
+func TestNoticeEnterAndEscSaveOn(t *testing.T) {
+	for _, k := range []string{"enter", "esc"} {
+		t.Run(k, func(t *testing.T) {
+			r := newRig(t, "g/p", &fakeView{title: "v"})
+			r.ready()
+			r.press(uitest.Key(k))
+			if got := r.l.got(); len(got) != 1 || !got[0] {
+				t.Fatalf("saves = %v, want [true]", got)
+			}
+		})
+	}
+}
+
+func TestNoticeOnlyNSavesOff(t *testing.T) {
+	for _, k := range []string{"n", "N"} {
 		t.Run(k, func(t *testing.T) {
 			r := newRig(t, "g/p", &fakeView{title: "v"})
 			r.ready()
@@ -171,24 +269,33 @@ func TestConsentNoEscAndEnterSaveOff(t *testing.T) {
 			if got := r.l.got(); len(got) != 1 || got[0] {
 				t.Fatalf("saves = %v, want [false]", got)
 			}
-			if r.s.toast != "" {
-				t.Fatalf("a no toasts %q", r.s.toast)
-			}
 		})
 	}
-}
-
-func TestConsentOnlyYIsYes(t *testing.T) {
-	for _, k := range []string{"l", "right", "tab", "space", "Y", "q"} {
+	// Any other key answers nothing, including y.
+	for _, k := range []string{"y", "Y", "l", "right", "tab", "space", "q"} {
 		r := newRig(t, "g/p", &fakeView{title: "v"})
 		r.ready()
 		r.press(uitest.Key(k))
-		r.clk.advance(time.Second)
-		r.press(uitest.Key("enter")) // enter after any focus key is still no
-		for _, on := range r.l.got() {
-			if on {
-				t.Fatalf("%q then enter opted in", k)
-			}
+		if got := r.l.got(); len(got) != 0 || !r.isOpen() {
+			t.Fatalf("%q answered: %v", k, got)
+		}
+	}
+}
+
+func TestNoticeToasts(t *testing.T) {
+	cases := []struct {
+		key, want string
+	}{
+		{"enter", "✓ usage counts on · turn off: glabby telemetry off"},
+		{"esc", "✓ usage counts on · turn off: glabby telemetry off"},
+		{"n", "○ usage counts off · nothing was counted or sent"},
+	}
+	for _, tc := range cases {
+		r := newRig(t, "g/p", &fakeView{title: "v"})
+		r.ready()
+		r.press(uitest.Key(tc.key))
+		if r.s.toast != tc.want {
+			t.Errorf("%s: toast %q, want %q", tc.key, r.s.toast, tc.want)
 		}
 	}
 }
@@ -196,7 +303,7 @@ func TestConsentOnlyYIsYes(t *testing.T) {
 func TestConsentIgnoresPasteAndOtherKeys(t *testing.T) {
 	r := newRig(t, "g/p", &fakeView{title: "v"})
 	r.ready()
-	for _, k := range []tea.Msg{uitest.Paste("y"), uitest.Paste(uitest.HostilePaste), uitest.Key("q"), uitest.Key(":")} {
+	for _, k := range []tea.Msg{uitest.Paste("n"), uitest.Paste("\n"), uitest.Paste(uitest.HostilePaste), uitest.Key("q"), uitest.Key(":")} {
 		r.press(k)
 		r.clk.advance(time.Second)
 	}
@@ -212,7 +319,7 @@ func TestConsentIgnoresKeysBeforeItIsPainted(t *testing.T) {
 	r := newRig(t, "g/p", &fakeView{title: "v"})
 	r.tick() // armed, never drawn
 	r.clk.advance(5 * time.Second)
-	r.press(uitest.Key("y")) // a key queued before the first frame
+	r.press(uitest.Key("enter")) // a key queued before the first frame
 	if !r.isOpen() || len(r.l.got()) != 0 {
 		t.Fatalf("answered before the question was drawn: %v", r.l.got())
 	}
@@ -223,14 +330,14 @@ func TestConsentIgnoresKeysInTheFirstSecond(t *testing.T) {
 	r.tick()
 	r.s.View() // painted
 	r.clk.advance(consentPaintGrace - time.Millisecond)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if !r.isOpen() || len(r.l.got()) != 0 {
 		t.Fatalf("answered %v inside the paint grace", r.l.got())
 	}
 	r.clk.advance(consentAfterIgnored)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if got := r.l.got(); len(got) != 1 || !got[0] {
-		t.Fatalf("a deliberate y after the grace did not answer: %v", got)
+		t.Fatalf("a deliberate enter after the grace did not answer: %v", got)
 	}
 }
 
@@ -239,31 +346,31 @@ func TestConsentNeedsAQuietKeyboard(t *testing.T) {
 	r.ready()
 	r.press(uitest.Key("x"))
 	r.clk.advance(consentQuiet - time.Millisecond)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if len(r.l.got()) != 0 {
 		t.Fatal("answered 299 ms after another key")
 	}
 	r.clk.advance(consentAfterIgnored)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if got := r.l.got(); len(got) != 1 || !got[0] {
-		t.Fatalf("quiet y did not answer: %v", got)
+		t.Fatalf("quiet enter did not answer: %v", got)
 	}
 }
 
 func TestConsentHeldKeyNeverAnswers(t *testing.T) {
-	// A y left held from a confirm dialog auto-repeats every 30 ms.
+	// An enter left held from a confirm dialog auto-repeats every 30 ms.
 	r := newRig(t, "g/p", &fakeView{title: "v"})
 	r.tick()
 	for range 200 { // six seconds of repeat
 		r.clk.advance(30 * time.Millisecond)
 		r.s.View()
-		r.press(uitest.Key("y"))
+		r.press(uitest.Key("enter"))
 	}
 	if !r.isOpen() || len(r.l.got()) != 0 {
-		t.Fatalf("a held y answered: %v", r.l.got())
+		t.Fatalf("a held enter answered: %v", r.l.got())
 	}
 	r.clk.advance(consentAfterIgnored) // released
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if len(r.l.got()) != 1 {
 		t.Fatal("the release did not let a deliberate key through")
 	}
@@ -277,26 +384,26 @@ func TestConsentTooSmallSwallowsAndRestartsTheGrace(t *testing.T) {
 		t.Fatalf("expected the too-small screen: %q", out)
 	}
 	r.clk.advance(2 * time.Second)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if len(r.l.got()) != 0 || !r.isOpen() {
 		t.Fatal("answered a question nobody could see")
 	}
 	r.clk.advance(2 * time.Second)
 	r.s.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	r.press(uitest.Key("y")) // size is back but nothing is drawn yet
+	r.press(uitest.Key("enter")) // size is back but nothing is drawn yet
 	r.clk.advance(2 * time.Second)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if len(r.l.got()) != 0 {
 		t.Fatal("answered before the question was drawn again")
 	}
 	r.s.View() // drawn again: the grace starts now
 	r.clk.advance(500 * time.Millisecond)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if len(r.l.got()) != 0 {
 		t.Fatal("answered inside the grace after the size returned")
 	}
 	r.clk.advance(time.Second)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if got := r.l.got(); len(got) != 1 || !got[0] {
 		t.Fatalf("not answerable after the grace: %v", got)
 	}
@@ -310,7 +417,7 @@ func TestConsentTooSmallWithoutKeysRestartsTheGrace(t *testing.T) {
 	r.s.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	r.s.View()
 	r.clk.advance(100 * time.Millisecond)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if len(r.l.got()) != 0 {
 		t.Fatal("grace was not restarted when the size returned")
 	}
@@ -340,7 +447,7 @@ func TestConsentSaveFailureToasts(t *testing.T) {
 	r := newRig(t, "g/p", &fakeView{title: "v"})
 	r.l.err = errors.New("boom")
 	r.ready()
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if !strings.Contains(r.s.toast, "could not save") || strings.Contains(r.s.toast, "boom") {
 		t.Fatalf("toast %q", r.s.toast)
 	}
@@ -374,7 +481,7 @@ func TestConsentKeyWhileTooSmallIsSwallowedEvenUnseen(t *testing.T) {
 	r.ready()
 	r.s.Update(tea.WindowSizeMsg{Width: 20, Height: 5})
 	r.clk.advance(2 * time.Second)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if len(r.l.got()) != 0 || !r.isOpen() {
 		t.Fatal("answered while the terminal was too small")
 	}

@@ -51,7 +51,7 @@ func (e telemetryEnv) store(dir string) *telemetry.FileStore {
 
 func newTelemetryCmd(o *options) *cobra.Command {
 	c := &cobra.Command{Use: "telemetry", Short: "See or reset the anonymous usage counts"}
-	c.AddCommand(telemetryShowCmd(o), telemetryResetCmd(o))
+	c.AddCommand(telemetryShowCmd(o), telemetryResetCmd(o), telemetrySwitchCmd(o, true), telemetrySwitchCmd(o, false))
 	return c
 }
 
@@ -66,20 +66,22 @@ func saveTelemetryChoice(path string, on bool, now time.Time) error {
 	})
 }
 
-// consentSaver is the shell's save hook for the first-run answer: stale counts
+// consentSaver is the shell's save hook for the first-start answer: stale counts
 // are dropped on a yes, then the config, then the counter. It runs in a
 // tea.Cmd, never in Update. Its errors are fixed texts for the toast; a "no"
 // whose clean-up failed still saved the choice and says so.
 func consentSaver(cfgPath string, c *telemetry.Counter, env telemetryEnv) func(bool) error {
 	notSaved := ui.ConsentError("could not save the telemetry choice")
 	return func(on bool) error {
-		if on { // counts left from before are not part of this consent
-			if err := bumpIn(env); err != nil {
-				return notSaved
-			}
-		}
-		if err := saveTelemetryChoice(cfgPath, on, env.now()); err != nil {
+		// The notice may be stale: another pane or `glabby telemetry off` may
+		// have answered since it opened. An answer in the config is never
+		// overwritten from here.
+		stored, err := saveFirstChoice(cfgPath, on, env)
+		if err != nil {
 			return notSaved
+		}
+		if stored != "" {
+			return keepStored(c, telemetry.StateOf(config.Config{Telemetry: stored}) == telemetry.StateOn)
 		}
 		if err := c.SetEnabled(on); err != nil {
 			return ui.ConsentError(offNotCleaned)
@@ -88,9 +90,51 @@ func consentSaver(cfgPath string, c *telemetry.Counter, env telemetryEnv) func(b
 	}
 }
 
-// consentOptions is the shell option that asks the first-run question, or none
+// saveFirstChoice writes the answer only if the config is still unanswered.
+// It returns the answer found there otherwise, and writes nothing.
+func saveFirstChoice(cfgPath string, on bool, env telemetryEnv) (stored string, err error) {
+	cur, err := config.LoadLenient(cfgPath)
+	if err != nil {
+		return "", err
+	}
+	if cur.Telemetry != "" {
+		return cur.Telemetry, nil
+	}
+	if on { // counts left from before are not part of this consent
+		if err := bumpIn(env); err != nil {
+			return "", err
+		}
+	}
+	err = config.Update(cfgPath, func(cfg *config.Config) error {
+		if cfg.Telemetry != "" { // answered between the check and the write
+			stored = cfg.Telemetry
+			return nil
+		}
+		cfg.Telemetry, cfg.TelemetryChosen = "off", env.now().Format(dateLayout)
+		if on {
+			cfg.Telemetry = "on"
+		}
+		return nil
+	})
+	return stored, err
+}
+
+// keepStored follows the answer already in the config: the counter is on only
+// if that answer is on, and the toast says nothing was changed.
+func keepStored(c *telemetry.Counter, on bool) error {
+	word := "off"
+	if on {
+		word = "on"
+	}
+	if err := c.SetEnabled(on); err != nil {
+		return ui.ConsentError(offNotCleaned)
+	}
+	return ui.ConsentError("telemetry was already set to " + word)
+}
+
+// consentOptions is the shell option that shows the first-start notice, or none
 // when it is not due: not a terminal, DO_NOT_TRACK or --no-telemetry set,
-// nothing wired, or the question already answered.
+// nothing wired, or the notice already answered.
 func consentOptions(run *telemetryRun, cfgPath string, noFlag, tty bool, env telemetryEnv) []ui.ShellOption {
 	if run == nil || !tty || noFlag || telemetry.DoNotTrack(env.getenv) {
 		return nil
@@ -134,7 +178,7 @@ func telemetryHeadline(cfg config.Config, noFlag bool, env telemetryEnv) string 
 	chosen := "chosen " + chosenDate(cfg.TelemetryChosen)
 	switch telemetry.StateOf(cfg) {
 	case telemetry.StateUnset:
-		word, chosen = "unset", "not asked yet"
+		word, chosen = "unset", "not shown yet"
 	case telemetry.StateOn:
 		if !dnt && !noFlag {
 			word = "on"
@@ -300,28 +344,50 @@ func setTelemetryCmd(o *options) *cobra.Command {
 			if args[0] != "on" && args[0] != "off" {
 				return errors.New(`set-telemetry takes "on" or "off"`)
 			}
-			path, err := o.cfgPath()
-			if err != nil {
-				return err
-			}
-			env := o.env()
-			on := args[0] == "on"
-			if on {
-				if err := dropStaleCounts(path, env); err != nil {
-					return err
-				}
-			}
-			if err := saveTelemetryChoice(path, on, env.now()); err != nil {
-				return err
-			}
-			msg, err := finishSetTelemetry(on, env)
-			if err != nil {
-				return err
-			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), msg)
-			return err
+			return runSetTelemetry(o, cmd, args[0] == "on")
 		},
 	}
+}
+
+// telemetrySwitchCmd is `telemetry on` / `telemetry off`, the short form of
+// `config set-telemetry`: the same code, so the same lock and generation path.
+func telemetrySwitchCmd(o *options, on bool) *cobra.Command {
+	use, short := "off", "Turn anonymous usage counts off (deletes the pending counts)"
+	if on {
+		use, short = "on", "Turn anonymous usage counts on"
+	}
+	return &cobra.Command{
+		Use:   use,
+		Short: short,
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return runSetTelemetry(o, cmd, on)
+		},
+	}
+}
+
+// runSetTelemetry saves the choice, deletes stale or pending counts and prints
+// the outcome; shared by `config set-telemetry` and `telemetry on|off`.
+func runSetTelemetry(o *options, cmd *cobra.Command, on bool) error {
+	path, err := o.cfgPath()
+	if err != nil {
+		return err
+	}
+	env := o.env()
+	if on && env.endpoint != "" { // no receiver: nothing is counted, so nothing to drop
+		if err := dropStaleCounts(path, env); err != nil {
+			return err
+		}
+	}
+	if err := saveTelemetryChoice(path, on, env.now()); err != nil {
+		return err
+	}
+	msg, err := finishSetTelemetry(on, env)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(cmd.OutOrStdout(), msg)
+	return err
 }
 
 // dropStaleCounts deletes counts kept from earlier when telemetry is being
@@ -352,7 +418,7 @@ func finishSetTelemetry(on bool, env telemetryEnv) (string, error) {
 	}
 	msg := "telemetry on. Anonymous counts are sent once a day; see exactly what with: " + app.Name + " telemetry show"
 	if env.endpoint == "" {
-		msg = "telemetry on. This build has no receiver, so the anonymous counts stay on this machine and nothing is sent; see them with: " + app.Name + " telemetry show"
+		msg = "telemetry on. This build has no receiver and counts nothing; the choice applies to release builds."
 	}
 	if telemetry.DoNotTrack(env.getenv) {
 		msg += "\nDO_NOT_TRACK is set, so nothing is sent while it is."

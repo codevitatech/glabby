@@ -270,16 +270,17 @@ are for a POSIX shell.
 
 ## Privacy
 
-Telemetry is **off** until you opt in; the first start asks once. If you agree,
-anonymous daily counts (random install id, version, OS, screens, actions,
-theme) may be sent once a day. They never include an IP address, token, host,
-project, branch, log or user name. This build has no endpoint unless
-`glabby telemetry show` prints one.
+Anonymous usage counts are **on** by default and easy to turn off. The first
+interactive start shows a notice; press `n` on it to turn them off. Daily
+counts (random install id, version, OS, screens, actions, theme) may be sent
+once a day, never before the next day. They never include an IP address, token,
+host, project, branch, log or user name. An answer you gave earlier is kept.
+Development builds have no endpoint and count nothing.
 
 - `glabby telemetry show` prints the exact payload.
 - `glabby telemetry reset` starts over with a new id.
-- `glabby config set-telemetry off`, `DO_NOT_TRACK=1` or `--no-telemetry` turn
-  it off.
+- `glabby telemetry off` turns it off (`glabby telemetry on` turns it back
+  on); so do `DO_NOT_TRACK=1` and `--no-telemetry`.
 
 What is sent, what never is, and what the receiver does with it:
 [PRIVACY.md](PRIVACY.md).

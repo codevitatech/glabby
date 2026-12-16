@@ -90,7 +90,7 @@ func (s *Shell) hints() string {
 		c, ok := v.(InputCapturer)
 		view, captured = v.Hints(), ok && c.CapturingInput()
 	}
-	if s.consent != nil && s.consent.modal != nil { // the question owns the keyboard
+	if s.consent != nil && s.consent.modal != nil { // the notice owns the keyboard
 		view, captured = nil, true
 	}
 	var parts []string

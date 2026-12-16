@@ -40,6 +40,10 @@ func testTelemetryEnv(t *testing.T, dnt, endpoint string) (telemetryEnv, string)
 	}, dir
 }
 
+// testEndpoint is a loopback address safeEndpoint accepts and nothing listens
+// on; tests that flush use their own httptest server.
+const testEndpoint = "http://127.0.0.1:9/"
+
 func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
@@ -79,7 +83,7 @@ func TestWireTelemetryBlockedBuildsNothing(t *testing.T) {
 func TestWireTelemetryOffTouchesNothingUntilEnabled(t *testing.T) {
 	for _, cfg := range []string{"", "telemetry: \"off\"\n"} {
 		path := telemetryCfg(t, cfg)
-		env, dir := testTelemetryEnv(t, "", "")
+		env, dir := testTelemetryEnv(t, "", testEndpoint)
 		var deps ui.Deps
 		run := wireTelemetry(&deps, path, false, env)
 		if run == nil || run.Counter.IsEnabled() {
@@ -142,7 +146,7 @@ func TestKnownThemeIsTheOneInEffect(t *testing.T) {
 
 func TestWireTelemetryHonoursAnOptOutMadeElsewhere(t *testing.T) {
 	path := telemetryCfg(t, "telemetry: \"on\"\n")
-	env, dir := testTelemetryEnv(t, "", "")
+	env, dir := testTelemetryEnv(t, "", testEndpoint)
 	var deps ui.Deps
 	run := wireTelemetry(&deps, path, false, env)
 	deps.Telemetry.Screen("pipelines")
@@ -159,7 +163,7 @@ func TestWireTelemetryHonoursAnOptOutMadeElsewhere(t *testing.T) {
 // the store's generation when it was wired.
 func TestWireTelemetryTakesTheStoresGeneration(t *testing.T) {
 	path := telemetryCfg(t, "telemetry: \"on\"\n")
-	env, dir := testTelemetryEnv(t, "", "")
+	env, dir := testTelemetryEnv(t, "", testEndpoint)
 	if err := telemetry.NewFileStore(filepath.Join(dir, storeFile)).Bump(nil); err != nil {
 		t.Fatal(err)
 	}
@@ -197,5 +201,20 @@ func TestWiredFlushStopsWhenTheIDIsReplaced(t *testing.T) {
 	run.Flush()
 	if hits.Load() != 1 {
 		t.Fatalf("%d payloads sent, want 1: the replaced id must stop the flush", hits.Load())
+	}
+}
+
+func TestWireTelemetryWithoutEndpointBuildsNothing(t *testing.T) {
+	path := telemetryCfg(t, "telemetry: \"on\"\n")
+	env, dir := testTelemetryEnv(t, "", "")
+	var deps ui.Deps
+	if run := wireTelemetry(&deps, path, false, env); run != nil {
+		t.Fatal("a build without an endpoint wired a counter")
+	}
+	if deps.Telemetry != nil {
+		t.Fatal("deps.Telemetry set without an endpoint")
+	}
+	if exists(dir) {
+		t.Fatalf("created %s without an endpoint", dir)
 	}
 }

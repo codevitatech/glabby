@@ -36,23 +36,23 @@ func telemetryState(t *testing.T, w *world, args ...string) string {
 	return f[1]
 }
 
-// asked starts the app with the question due and waits until it is on screen.
+// asked starts the app with the notice due and waits until it is on screen.
 func asked(t *testing.T, w *world) *session {
 	t.Helper()
 	w.tel = ""
 	w.writeConfig(w.config(testProject, ""))
 	s := w.start()
-	s.mustSee("help improve glabby", 8*time.Second)
+	s.mustSee("anonymous usage counts are on", 8*time.Second)
 	return s
 }
 
-// TestTelemetryFirstRunQuestion answers the question with every key. Only y
-// turns telemetry on; n, esc and enter turn it off; a y pressed at once, before
-// the question has been readable for a second, answers nothing.
-func TestTelemetryFirstRunQuestion(t *testing.T) {
+// TestTelemetryFirstStartNotice answers the notice with every key. enter and
+// esc keep telemetry on; n turns it off; y answers nothing; an enter pressed at
+// once, before the notice has been readable for a second, answers nothing.
+func TestTelemetryFirstStartNotice(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ name, key, want string }{
-		{"n", "n", "off"}, {"esc", "\x1b", "off"}, {"enter", "\r", "off"}, {"y", "y", "on"},
+		{"n", "n", "off"}, {"esc", "\x1b", "on"}, {"enter", "\r", "on"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -79,11 +79,23 @@ func TestTelemetryFirstRunQuestion(t *testing.T) {
 		t.Parallel()
 		w := newWorld(t, newFake(t, true, nil))
 		s := asked(t, w)
-		s.send("y")
+		s.send("\r")
 		time.Sleep(400 * time.Millisecond)
 		s.quit()
 		if got := telemetryState(t, w); got != "unset" {
-			t.Fatalf("an early y answered the question: %q", got)
+			t.Fatalf("an early enter answered the notice: %q", got)
+		}
+	})
+	t.Run("y answers nothing", func(t *testing.T) {
+		t.Parallel()
+		w := newWorld(t, newFake(t, true, nil))
+		s := asked(t, w)
+		time.Sleep(1600 * time.Millisecond)
+		s.send("y")
+		time.Sleep(600 * time.Millisecond)
+		s.quit()
+		if got := telemetryState(t, w); got != "unset" {
+			t.Fatalf("y answered the notice: %q", got)
 		}
 	})
 }
@@ -94,7 +106,7 @@ func fileExists(p string) bool {
 }
 
 // TestTelemetryOffKeepsTheStateEmpty runs with telemetry off, with the
-// do-not-track variable and with the flag: no question, no state file.
+// do-not-track variable and with the flag: no notice, no state file.
 func TestTelemetryOffKeepsTheStateEmpty(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -118,9 +130,9 @@ func TestTelemetryOffKeepsTheStateEmpty(t *testing.T) {
 			w.writeConfig(w.config(testProject, ""))
 			s := w.start(c.args...)
 			s.mustSee("shop-api", 8*time.Second)
-			time.Sleep(700 * time.Millisecond) // the question, if any, is drawn at once
-			if strings.Contains(s.text(), "help improve") {
-				t.Fatal("the question was asked")
+			time.Sleep(700 * time.Millisecond) // the notice, if any, is drawn at once
+			if strings.Contains(s.text(), "anonymous usage counts are on") {
+				t.Fatal("the notice was shown")
 			}
 			cleanScreen(t, s, false)
 			s.quit()

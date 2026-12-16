@@ -1,5 +1,6 @@
-// Package consent is the first-run telemetry question: a modal that asks once
-// and defaults to "no". It does no I/O; the shell saves the answer.
+// Package consent is the first-start telemetry notice: a modal that says
+// anonymous usage counts are on and lets the user turn them off with n. enter
+// or esc continues. It does no I/O; the shell saves the answer.
 package consent
 
 import (
@@ -28,32 +29,34 @@ const (
 	No
 )
 
-// Modal is the question. "no" is the highlighted answer and the only way to
-// say yes is the key y. Its one piece of state is the hint shown after an
-// answer key was ignored; it never changes what answers.
+// Modal is the notice. "ok, continue" (counts stay on) is the highlighted
+// answer and the only way to turn them off is the key n. Its one piece of
+// state is the hint shown after an answer key was ignored; it never changes
+// what answers.
 type Modal struct{ hint string }
 
-// New returns the question.
+// New returns the notice.
 func New() *Modal { return &Modal{} }
 
-// Update answers: y is the only yes; n, esc and enter are no. Nothing else
-// answers, so a stray or held key cannot opt in. Whether a key is deliberate
-// at all (not queued, not held) is the shell's job.
+// Update answers: enter and esc continue (Yes: counts on), n and N turn them
+// off (No). Nothing else answers, not even y. Because enter is the yes key,
+// whether a key is deliberate at all (not queued, not held) is the shell's
+// job, and it is what keeps a stray enter from turning counts on.
 func (m *Modal) Update(msg tea.Msg) Result {
 	k, ok := msg.(tea.KeyMsg)
 	if !ok {
 		return None
 	}
 	switch k.String() {
-	case "y":
+	case "enter", "esc":
 		return Yes
-	case "n", "N", "esc", "enter":
+	case "n", "N":
 		return No
 	}
 	return None
 }
 
-// Ignored records that msg was a key the shell swallowed. For y, n and esc,
+// Ignored records that msg was a key the shell swallowed. For enter, n and esc,
 // which would have answered (too early, or the keyboard was not quiet), it
 // shows a fixed hint and reports true; any other key clears the hint.
 // Messages that are not keys leave it as it is.
@@ -63,7 +66,7 @@ func (m *Modal) Ignored(msg tea.Msg) bool {
 		return false
 	}
 	switch s := k.String(); s {
-	case "y", "n", "esc":
+	case "enter", "n", "esc":
 		m.hint = "wait a second, then press " + s
 		return true
 	}
@@ -71,12 +74,15 @@ func (m *Modal) Ignored(msg tea.Msg) bool {
 	return false
 }
 
-// ClearHint removes the hint, for when the question was not on screen.
+// Wait shows the hint for key, after an answer that was cancelled by another key.
+func (m *Modal) Wait(key string) { m.hint = "wait a second, then press " + key }
+
+// ClearHint removes the hint, for when the notice was not on screen.
 func (m *Modal) ClearHint() { m.hint = "" }
 
 const (
-	title = "help improve "
-	intro = "Send anonymous usage counts once a day. Off unless you say yes."
+	title = "anonymous usage counts are on"
+	intro = "glabby sends anonymous usage counts once a day. Nothing is sent before tomorrow, so you can turn it off now and nothing will have left this machine."
 )
 
 // The full lines, used as they are when they fit.
@@ -87,40 +93,82 @@ var (
 )
 
 // View renders the box, at most Width wide and never wider than width.
-func (m *Modal) View(width int) string {
+func (m *Modal) View(width int) string { return m.viewIn(width, 1<<30) }
+
+// viewIn renders the box for a body height rows tall. When the full box is
+// taller, rows are dropped in this order: the spacers, the note, the see it and
+// change rows, the hint row. The title, intro, sent and never rows and the
+// button row with its border always stay.
+func (m *Modal) viewIn(width, height int) string {
 	boxW := min(width, Width)
 	if boxW <= 0 {
 		return ""
 	}
 	if boxW < 6 {
-		return ansi.Truncate(title+app.Name+"?", boxW, "")
+		return ansi.Truncate(title, boxW, "")
 	}
 	cw := boxW - 4
-	var rows []string
-	rows = append(rows, frame.Wrap(intro, cw)...)
-	rows = append(rows, "")
-	rows = append(rows, labelled("sent", lipgloss.NewStyle().Foreground(theme.ColorOK).Bold(true), sentLines, cw)...)
-	rows = append(rows, labelled("never", lipgloss.NewStyle().Foreground(theme.ColorFail).Bold(true), neverLines, cw)...)
+	intr := frame.Wrap(strings.Replace(intro, "glabby", app.Name, 1), cw)
+	sent := labelled("sent", lipgloss.NewStyle().Foreground(theme.ColorOK).Bold(true), sentLines, cw)
+	never := labelled("never", lipgloss.NewStyle().Foreground(theme.ColorFail).Bold(true), neverLines, cw)
+	var note []string
 	for i, l := range frame.Wrap(noteText, max(cw-7, 1)) {
 		label := "       "
 		if i == 0 {
 			label = theme.Dim.Render("note") + "   "
 		}
-		rows = append(rows, label+theme.Dim.Render(l))
+		note = append(note, label+theme.Dim.Render(l))
 	}
-	rows = append(rows, "")
-	rows = append(rows, kv("see it", theme.Accent.Render(app.Name+" telemetry show")))
-	rows = append(rows, kv("change", "config set-telemetry on|off  ·  DO_NOT_TRACK=1 always wins"))
-	rows = append(rows, theme.Dim.Render(m.hint), m.buttons(cw)) // the row above the buttons is empty until a hint
-	return box(title+app.Name+"?", rows, boxW)
+	links := []string{
+		kv("see it", theme.Accent.Render(app.Name+" telemetry show")),
+		kv("change", app.Name+" telemetry off  ·  DO_NOT_TRACK=1 always wins"),
+	}
+	hint := []string{theme.Dim.Render(m.hint)} // the row above the buttons is empty until a hint
+	spacers := true
+	build := func() []string {
+		var rows []string
+		rows = append(rows, intr...)
+		if spacers {
+			rows = append(rows, "")
+		}
+		rows = append(rows, sent...)
+		rows = append(rows, never...)
+		rows = append(rows, note...)
+		if spacers {
+			rows = append(rows, "")
+		}
+		rows = append(rows, links...)
+		rows = append(rows, hint...)
+		return append(rows, m.buttons(cw))
+	}
+	rows := build()
+	for _, drop := range []func(){
+		func() { spacers = false },
+		func() { note = nil },
+		func() { links = nil },
+		func() { hint = nil },
+	} {
+		if len(rows)+2 <= height {
+			break
+		}
+		drop()
+		rows = build()
+	}
+	return box(title, rows, boxW)
+}
+
+// Shown reports whether the whole box, button row included, fits a body
+// height rows tall. When it does not, nothing may answer it.
+func (m *Modal) Shown(width, height int) bool {
+	return strings.Count(m.viewIn(width, height), "\n")+1 <= height
 }
 
 func (m *Modal) buttons(cw int) string {
-	no, gap := theme.Badge.Render("[ n  no thanks ]"), "  "
+	ok, gap := theme.Badge.Render("[ enter  ok, continue ]"), "  "
 	if lipgloss.ColorProfile() == termenv.Ascii { // no colour: the badge looks like the other button
-		no, gap = "> "+no+" <", "    "
+		ok, gap = "> "+ok+" <", "    "
 	}
-	line := no + gap + theme.Dim.Render("[ y  yes, send counts ]")
+	line := theme.Dim.Render("[ n  turn off ]") + gap + ok
 	pad := max(cw-ansi.StringWidth(line), 0)
 	return strings.Repeat(" ", pad) + line
 }
@@ -181,7 +229,7 @@ func box(title string, rows []string, boxW int) string {
 // Overlay puts the modal, centred, over the rows of body (width cells wide).
 // It clips to the body's height.
 func (m *Modal) Overlay(body []string, width int) []string {
-	lines := strings.Split(m.View(width), "\n")
+	lines := strings.Split(m.viewIn(width, len(body)), "\n")
 	top := max((len(body)-len(lines))/2, 0)
 	for i, l := range lines {
 		if top+i >= len(body) {

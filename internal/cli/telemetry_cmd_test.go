@@ -104,7 +104,7 @@ func TestTelemetryShowReasons(t *testing.T) {
 	cases := []struct {
 		name, cfg, dnt, flag, want string
 	}{
-		{"unset", "", "", "", "telemetry  unset   (not asked yet · DO_NOT_TRACK not set · --no-telemetry not set)"},
+		{"unset", "", "", "", "telemetry  unset   (not shown yet · DO_NOT_TRACK not set · --no-telemetry not set)"},
 		{"off", "telemetry: \"off\"\ntelemetry_chosen: \"2026-11-28\"\n", "", "", "telemetry  off   (chosen 2026-11-28 · DO_NOT_TRACK not set"},
 		{"dnt wins", "telemetry: \"on\"\ntelemetry_chosen: \"2026-11-28\"\n", "1", "", "telemetry  off   (chosen 2026-11-28 · DO_NOT_TRACK set"},
 		{"dnt 0 does not", "telemetry: \"on\"\ntelemetry_chosen: \"2026-11-28\"\n", "0", "", "telemetry  on   (chosen 2026-11-28 · DO_NOT_TRACK not set"},
@@ -230,7 +230,7 @@ func TestSetTelemetryOffCreatesNothingWhenNoState(t *testing.T) {
 
 func TestSetTelemetryOn(t *testing.T) {
 	cfg := telemetryCfg(t, "")
-	env, dir := testTelemetryEnv(t, "", "")
+	env, dir := testTelemetryEnv(t, "", testEndpoint)
 	out, err := runTelemetry(t, cfg, env, "config", "set-telemetry", "on")
 	if err != nil {
 		t.Fatal(err)
@@ -241,7 +241,7 @@ func TestSetTelemetryOn(t *testing.T) {
 	if !strings.Contains(out, "telemetry show") || hasCounts(t, dir) {
 		t.Fatalf("out %q, counts created: %v", out, hasCounts(t, dir))
 	}
-	env2, _ := testTelemetryEnv(t, "1", "")
+	env2, _ := testTelemetryEnv(t, "1", testEndpoint)
 	out, _ = runTelemetry(t, cfg, env2, "config", "set-telemetry", "on")
 	if !strings.Contains(out, "DO_NOT_TRACK is set") {
 		t.Fatalf("no DO_NOT_TRACK note:\n%s", out)
@@ -314,7 +314,7 @@ func TestTelemetryShowFiltersLikeFlush(t *testing.T) {
 
 func TestResetHoldsForARunningInstance(t *testing.T) {
 	cfg := telemetryCfg(t, "telemetry: \"on\"\n")
-	env, dir := testTelemetryEnv(t, "", "")
+	env, dir := testTelemetryEnv(t, "", testEndpoint)
 	writeID(t, dir)
 	var deps ui.Deps
 	run := wireTelemetry(&deps, cfg, false, env)
@@ -349,7 +349,7 @@ func TestSetTelemetryOnClearsCountsKeptWhileNotOn(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			env, dir := testTelemetryEnv(t, "", "")
+			env, dir := testTelemetryEnv(t, "", testEndpoint)
 			seedCounts(t, dir, env.now())
 			if _, err := runTelemetry(t, telemetryCfg(t, tc.cfg), env, "config", "set-telemetry", "on"); err != nil {
 				t.Fatal(err)
@@ -394,5 +394,62 @@ func TestSetTelemetryOnSaysNothingIsSentWithoutAnEndpoint(t *testing.T) {
 	}
 	if !strings.Contains(out, "are sent once a day") || strings.Contains(out, "no receiver") {
 		t.Fatalf("with an endpoint the message must say counts are sent:\n%s", out)
+	}
+}
+
+func choice(c config.Config) [2]string { return [2]string{c.Telemetry, c.TelemetryChosen} }
+
+func TestTelemetryOffDeletesPending(t *testing.T) {
+	run := func(args ...string) (string, [2]string, bool) {
+		cfg := telemetryCfg(t, "telemetry: \"on\"\n")
+		env, dir := testTelemetryEnv(t, "", "")
+		seedCounts(t, dir, env.now().AddDate(0, 0, -1), env.now())
+		out, err := runTelemetry(t, cfg, env, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out, choice(loadCfg(t, cfg)), hasCounts(t, dir)
+	}
+	wantOut, wantCfg, _ := run("config", "set-telemetry", "off")
+	out, got, counts := run("telemetry", "off")
+	if out != wantOut || got != wantCfg {
+		t.Fatalf("output %q config %v, want %q %v", out, got, wantOut, wantCfg)
+	}
+	if counts {
+		t.Fatal("pending counts survived")
+	}
+	if got != [2]string{"off", "2026-11-28"} {
+		t.Fatalf("config %v", got)
+	}
+}
+
+func TestTelemetryOnMatchesSetTelemetry(t *testing.T) {
+	run := func(args ...string) (string, [2]string, bool) {
+		cfg := telemetryCfg(t, "")
+		env, dir := testTelemetryEnv(t, "1", "")
+		out, err := runTelemetry(t, cfg, env, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out, choice(loadCfg(t, cfg)), hasCounts(t, dir)
+	}
+	wantOut, wantCfg, wantCounts := run("config", "set-telemetry", "on")
+	out, got, counts := run("telemetry", "on")
+	if out != wantOut || got != wantCfg || counts != wantCounts {
+		t.Fatalf("output %q config %v counts %v, want %q %v %v", out, got, counts, wantOut, wantCfg, wantCounts)
+	}
+	if got[0] != "on" || !strings.Contains(out, "DO_NOT_TRACK is set") {
+		t.Fatalf("config %v out %q", got, out)
+	}
+}
+
+func TestTelemetryShowUnsetSaysNotShownYet(t *testing.T) {
+	env, _ := testTelemetryEnv(t, "", "")
+	out, err := runTelemetry(t, telemetryCfg(t, ""), env, "telemetry", "show")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "not shown yet") || strings.Contains(out, "not asked yet") {
+		t.Fatalf("headline:\n%s", out)
 	}
 }

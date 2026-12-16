@@ -1,11 +1,16 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"gitlab.com/codevita-solutions/glabby/internal/ui"
+	"gitlab.com/codevita-solutions/glabby/internal/ui/views/pipelines"
 )
 
 type consentFixture struct {
@@ -18,7 +23,7 @@ type consentFixture struct {
 func newConsentFixture(t *testing.T, cfgBody, dnt string, opts ...func(*telemetryEnv)) consentFixture {
 	t.Helper()
 	cfg := telemetryCfg(t, cfgBody)
-	env, dir := testTelemetryEnv(t, dnt, "")
+	env, dir := testTelemetryEnv(t, dnt, testEndpoint)
 	for _, o := range opts {
 		o(&env)
 	}
@@ -146,5 +151,102 @@ func TestConsentNotAskedAgainForHandWrittenOff(t *testing.T) {
 		if got := consentOptions(f.run, f.cfg, false, true, f.env); got != nil {
 			t.Fatalf("asked again for telemetry: %s", v)
 		}
+	}
+}
+
+// An answer already in the config is kept: any value of the question, any
+// date (or none) in telemetry_chosen, never shows the notice.
+func TestConsentOptionsSkipAnsweredConfigs(t *testing.T) {
+	for _, v := range []string{"off", "on"} {
+		for _, chosen := range []string{"", "2026-11-28", "2025-01-01", "garbage"} {
+			body := "telemetry: \"" + v + "\"\n"
+			if chosen != "" {
+				body += "telemetry_chosen: \"" + chosen + "\"\n"
+			}
+			f := newConsentFixture(t, body, "")
+			if got := consentOptions(f.run, f.cfg, false, true, f.env); got != nil {
+				t.Errorf("telemetry %s, chosen %q: the notice is due", v, chosen)
+			}
+		}
+	}
+}
+
+// ctrl+c while the notice is open saves nothing and counts nothing.
+func TestNoticeCtrlCSavesNothing(t *testing.T) {
+	f := newConsentFixture(t, "", "")
+	opts := consentOptions(f.run, f.cfg, false, true, f.env)
+	if len(opts) != 1 {
+		t.Fatal("the notice is not due")
+	}
+	deps := ui.Deps{Project: "g/p"}
+	sh := ui.NewShell(deps, []ui.Module{pipelines.Module()}, "pipelines", nil, opts...)
+	sh.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	sh.Update(ui.TickMsg{}) // the notice opens
+	_, cmd := sh.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	if cmd == nil {
+		t.Fatal("ctrl+c did nothing")
+	}
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Fatal("ctrl+c did not quit")
+	}
+	got := loadCfg(t, f.cfg)
+	if got.Telemetry != "" || got.TelemetryChosen != "" {
+		t.Fatalf("ctrl+c saved %+v", got)
+	}
+	if f.run.Counter.IsEnabled() || hasCounts(t, f.dir) {
+		t.Fatal("something was counted while the notice was open")
+	}
+}
+
+// A notice that was opened before another pane or `glabby telemetry off`
+// answered must not overwrite that answer.
+func TestStaleNoticeKeepsTheStoredAnswer(t *testing.T) {
+	for _, stored := range []string{"off", "on"} {
+		for _, press := range []bool{true, false} {
+			checkStaleNotice(t, stored, press)
+		}
+	}
+}
+
+func checkStaleNotice(t *testing.T, stored string, press bool) {
+	t.Helper()
+	f := newConsentFixture(t, "", "")
+	if err := os.WriteFile(f.cfg, []byte("telemetry: \""+stored+"\"\ntelemetry_chosen: \"2026-11-01\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := consentSaver(f.cfg, f.run.Counter, f.env)(press)
+	var ce ui.ConsentError
+	if !errors.As(err, &ce) || ce.Error() != "telemetry was already set to "+stored {
+		t.Fatalf("stored %s, pressed %v: toast error %v", stored, press, err)
+	}
+	got := loadCfg(t, f.cfg)
+	if got.Telemetry != stored || got.TelemetryChosen != "2026-11-01" {
+		t.Fatalf("the stored answer changed: %+v", got)
+	}
+	if f.run.Counter.IsEnabled() != (stored == "on") {
+		t.Fatalf("counter enabled = %v with stored %s", f.run.Counter.IsEnabled(), stored)
+	}
+	if hasCounts(t, f.dir) {
+		t.Fatal("counts were created against a stored answer")
+	}
+}
+
+// `telemetry on` in a build without a receiver saves the choice, creates no
+// state and says nothing is counted.
+func TestTelemetryOnWithoutEndpointCreatesNoState(t *testing.T) {
+	env, dir := testTelemetryEnv(t, "", "")
+	cfg := telemetryCfg(t, "")
+	out, err := runTelemetry(t, cfg, env, "telemetry", "on")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "this build has no receiver and counts nothing") && !strings.Contains(out, "This build has no receiver and counts nothing") || strings.Contains(out, "stay on this machine") {
+		t.Fatalf("message:\n%s", out)
+	}
+	if got := loadCfg(t, cfg); got.Telemetry != "on" {
+		t.Fatalf("choice not saved: %+v", got)
+	}
+	if exists(dir) {
+		t.Fatal("telemetry on created state in a build without a receiver")
 	}
 }

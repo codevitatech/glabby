@@ -75,7 +75,7 @@ func TestTelemetryResetWhenOnlyTheIDCannotBeReplaced(t *testing.T) {
 // off while the counter is being wired.
 func TestWireTelemetryReadsTheChoiceAfterTheGeneration(t *testing.T) {
 	path := telemetryCfg(t, "telemetry: \"on\"\n")
-	env, dir := testTelemetryEnv(t, "", "")
+	env, dir := testTelemetryEnv(t, "", testEndpoint)
 	inner := env.stateDir
 	env.stateDir = func() (string, error) { // another terminal: save off, clear, bump
 		if err := saveTelemetryChoice(path, false, env.now()); err != nil {
@@ -118,7 +118,7 @@ func TestOneDoNotTrackRule(t *testing.T) {
 // The wired counter takes only the app's own screen names.
 func TestWireTelemetryLimitsScreenNames(t *testing.T) {
 	path := telemetryCfg(t, "telemetry: \"on\"\n")
-	env, dir := testTelemetryEnv(t, "", "")
+	env, dir := testTelemetryEnv(t, "", testEndpoint)
 	var deps ui.Deps
 	run := wireTelemetry(&deps, path, false, env)
 	defer run.Stop()

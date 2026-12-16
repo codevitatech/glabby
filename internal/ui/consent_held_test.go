@@ -14,7 +14,7 @@ import (
 // A held key repeats first after about 500 ms, then every 30 ms. None of it may
 // reach the view that opens behind the question.
 func TestConsentHeldKeyAfterClosingNeverReachesTheApp(t *testing.T) {
-	for _, key := range []string{"n", "y", "esc"} {
+	for _, key := range []string{"n", "enter", "esc"} {
 		t.Run(key, func(t *testing.T) {
 			v := &fakeView{title: "v"}
 			r := newRig(t, "g/p", v)
@@ -69,6 +69,26 @@ func TestConsentOneSecondExactlyWithQuietReaches(t *testing.T) {
 	}
 }
 
+// The enter that confirmed a dialog before the notice opened keeps repeating
+// every 30 ms for three seconds, starting before the notice was on screen. It
+// is the key that turns counts on, so it must never answer.
+func TestNoticeHeldEnterNeverAnswers(t *testing.T) {
+	r := newRig(t, "g/p", &fakeView{title: "v"})
+	for range 3 { // held before the notice exists
+		r.clk.advance(30 * time.Millisecond)
+		r.press(uitest.Key("enter"))
+	}
+	r.tick()
+	for range 100 { // 3 s of repeats, the notice is drawn from the first one
+		r.clk.advance(30 * time.Millisecond)
+		r.s.View()
+		r.press(uitest.Key("enter"))
+	}
+	if got := r.l.got(); len(got) != 0 || !r.isOpen() {
+		t.Fatalf("a held enter answered: %v", got)
+	}
+}
+
 func TestConsentCtrlCStillQuitsWhileClosing(t *testing.T) {
 	r := newRig(t, "g/p", &fakeView{title: "v"})
 	r.ready()
@@ -83,7 +103,7 @@ func TestConsentCtrlCStillQuitsWhileClosing(t *testing.T) {
 func (r *consentRig) text() string { return ansi.Strip(r.s.View()) }
 
 func (r *consentRig) hint() string {
-	for _, h := range []string{"wait a second, then press y", "wait a second, then press n", "wait a second, then press esc"} {
+	for _, h := range []string{"wait a second, then press enter", "wait a second, then press n", "wait a second, then press esc"} {
 		if strings.Contains(r.text(), h) {
 			return h
 		}
@@ -106,20 +126,20 @@ func TestConsentHintTable(t *testing.T) {
 		play func(r *consentRig)
 		want string
 	}{
-		{"early y", func(r *consentRig) { r.clk.advance(400 * time.Millisecond); r.press(uitest.Key("y")) }, "wait a second, then press y"},
+		{"early enter", func(r *consentRig) { r.clk.advance(400 * time.Millisecond); r.press(uitest.Key("enter")) }, "wait a second, then press enter"},
 		{"early n", func(r *consentRig) { r.clk.advance(400 * time.Millisecond); r.press(uitest.Key("n")) }, "wait a second, then press n"},
 		{"early esc", func(r *consentRig) { r.clk.advance(400 * time.Millisecond); r.press(uitest.Key("esc")) }, "wait a second, then press esc"},
 		{"other key", func(r *consentRig) { r.clk.advance(400 * time.Millisecond); r.press(uitest.Key("q")) }, ""},
-		{"enter", func(r *consentRig) { r.clk.advance(400 * time.Millisecond); r.press(uitest.Key("enter")) }, ""},
+		{"y", func(r *consentRig) { r.clk.advance(400 * time.Millisecond); r.press(uitest.Key("y")) }, ""},
 		{"replaced", func(r *consentRig) {
 			r.clk.advance(400 * time.Millisecond)
-			r.press(uitest.Key("y"))
+			r.press(uitest.Key("enter"))
 			r.clk.advance(400 * time.Millisecond)
 			r.press(uitest.Key("n"))
 		}, "wait a second, then press n"},
 		{"a later other key clears it", func(r *consentRig) {
 			r.clk.advance(400 * time.Millisecond)
-			r.press(uitest.Key("y"))
+			r.press(uitest.Key("enter"))
 			r.press(uitest.Key("q"))
 		}, ""},
 		{"an other key after the grace clears it too", func(r *consentRig) {
@@ -133,9 +153,9 @@ func TestConsentHintTable(t *testing.T) {
 			r.press(uitest.Key("q")) // the keyboard is not quiet from here on
 			for range 12 {
 				r.clk.advance(250 * time.Millisecond)
-				r.press(uitest.Key("y"))
+				r.press(uitest.Key("enter"))
 			}
-		}, "wait a second, then press y"},
+		}, "wait a second, then press enter"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -157,22 +177,22 @@ func TestConsentHintThenAPauseThenYAnswers(t *testing.T) {
 	r.press(uitest.Key("q"))
 	for range 4 {
 		r.clk.advance(250 * time.Millisecond)
-		r.press(uitest.Key("y"))
+		r.press(uitest.Key("enter"))
 	}
-	if r.hint() != "wait a second, then press y" {
-		t.Fatal("no hint while y is held")
+	if r.hint() != "wait a second, then press enter" {
+		t.Fatal("no hint while enter is held")
 	}
 	r.clk.advance(consentAfterIgnored - time.Millisecond)
 	r.press(uitest.Key("q")) // any key: the silence that counts is the one after the last y
 	r.clk.advance(consentQuiet)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if got := r.l.got(); len(got) != 1 || !got[0] {
 		t.Fatalf("saves %v, want one yes", got)
 	}
 }
 
 func TestConsentHeldKeyWithTheHintShowingNeverAnswers(t *testing.T) {
-	for _, key := range []string{"y", "n", "esc"} {
+	for _, key := range []string{"enter", "n", "esc"} {
 		t.Run(key, func(t *testing.T) {
 			r := paintedRig(t)
 			for range 150 { // 4.5 s of 30 ms repeats, from the first frame
@@ -211,7 +231,7 @@ func heldOnce(t *testing.T, key string, at, first time.Duration) *consentRig {
 // The usual keyboard settings. Wherever the press lands, inside the grace or
 // while the keyboard is not quiet, holding it never answers.
 func TestConsentOneHeldPressNeverAnswersAfterAnIgnoredKey(t *testing.T) {
-	for _, key := range []string{"y", "n", "esc"} {
+	for _, key := range []string{"enter", "n", "esc"} {
 		for _, first := range []time.Duration{250, 300, 500, 660, 999} {
 			for _, at := range []time.Duration{0, 340, 600, 700, 990, 1100} {
 				r := heldOnce(t, key, at*time.Millisecond, first*time.Millisecond)
@@ -229,11 +249,11 @@ func TestConsentSlowRepeatsNeverAnswer(t *testing.T) {
 	for _, gap := range []time.Duration{300, 400, 999} {
 		r := paintedRig(t)
 		for range 12 {
-			r.press(uitest.Key("y"))
+			r.press(uitest.Key("enter"))
 			r.clk.advance(gap * time.Millisecond)
 		}
 		if len(r.l.got()) != 0 || !r.isOpen() {
-			t.Errorf("a y every %d ms answered: %v", gap, r.l.got())
+			t.Errorf("an enter every %d ms answered: %v", gap, r.l.got())
 		}
 	}
 }
@@ -242,16 +262,16 @@ func TestConsentSlowRepeatsNeverAnswer(t *testing.T) {
 func TestConsentOtherKeysDoNotShortenTheSilenceAfterAnIgnoredY(t *testing.T) {
 	r := paintedRig(t)
 	r.clk.advance(900 * time.Millisecond)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	r.clk.advance(200 * time.Millisecond)
 	r.press(uitest.Key("q"))
 	r.clk.advance(400 * time.Millisecond) // quiet since q, 600 ms since y
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if len(r.l.got()) != 0 {
 		t.Fatalf("answered %v", r.l.got())
 	}
 	r.clk.advance(consentAfterIgnored)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if got := r.l.got(); len(got) != 1 || !got[0] {
 		t.Fatalf("saves %v, want one yes exactly a second after the ignored y", got)
 	}
@@ -264,7 +284,7 @@ func TestConsentAnotherKeyAsksForTheNormalSilence(t *testing.T) {
 	r.clk.advance(consentPaintGrace - consentQuiet + time.Millisecond)
 	r.press(uitest.Key("q")) // inside the grace, so it is swallowed
 	r.clk.advance(consentQuiet)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if got := r.l.got(); len(got) != 1 || !got[0] {
 		t.Fatalf("saves %v, want one yes", got)
 	}
@@ -273,7 +293,7 @@ func TestConsentAnotherKeyAsksForTheNormalSilence(t *testing.T) {
 func TestConsentNoHintBeforeTheFirstPaint(t *testing.T) {
 	r := newRig(t, "g/p", &fakeView{title: "v"})
 	r.tick() // open, but no frame has shown it yet
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	r.s.View()
 	if r.hint() != "" {
 		t.Fatal("a hint for a key that came before the question was visible")
@@ -284,7 +304,7 @@ func TestConsentNoHintWhenTooSmallAndNoneForClosing(t *testing.T) {
 	r := paintedRig(t)
 	r.s.Update(tea.WindowSizeMsg{Width: 20, Height: 5})
 	r.s.View()
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	r.s.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	if r.hint() != "" {
 		t.Fatal("a hint for a key pressed while nothing was visible")
@@ -311,7 +331,7 @@ func TestConsentOpenOffersNoHints(t *testing.T) {
 	r.s.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
 	r.tick()
 	text := r.text()
-	if !strings.Contains(text, "help improve") {
+	if !strings.Contains(text, "anonymous usage counts are on") {
 		t.Fatalf("the question is not on screen at 80x20:\n%s", text)
 	}
 	for _, bad := range []string{"q quit", ":q", "esc back", ": command"} {
@@ -336,7 +356,7 @@ func TestConsentOpenOffersNoHints(t *testing.T) {
 func TestConsentHiddenClearsTheHint(t *testing.T) {
 	r := paintedRig(t)
 	r.clk.advance(400 * time.Millisecond)
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if r.hint() == "" {
 		t.Fatal("test setup: no hint")
 	}
@@ -358,7 +378,7 @@ func TestConsentPaintGraceRestartsAfterATooSmallKey(t *testing.T) {
 	r.press(uitest.Key("q")) // swallowed unseen
 	r.s.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	r.clk.advance(2 * time.Second) // no View since the resize
-	r.press(uitest.Key("y"))
+	r.press(uitest.Key("enter"))
 	if len(r.l.got()) != 0 || !r.isOpen() {
 		t.Fatalf("y answered a question that had not been painted again: %v", r.l.got())
 	}

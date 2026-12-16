@@ -28,7 +28,7 @@ func TestScreensOpenedFromAnotherScreenAreCounted(t *testing.T) {
 
 // `telemetry show` filters names the way a flush does.
 func TestPendingPayloadsHideUnknownScreenNames(t *testing.T) {
-	env, dir := testTelemetryEnv(t, "", "")
+	env, dir := testTelemetryEnv(t, "", testEndpoint)
 	day := env.now().AddDate(0, 0, -1).Format(dateLayout)
 	if err := env.store(dir).Update(func(d *telemetry.Data) {
 		d.Days[day] = &telemetry.Counts{Screens: map[string]int{"my_secret_project": 3, "pipelines": 1}}

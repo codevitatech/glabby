@@ -1,5 +1,5 @@
-// Package telemetry counts screen opens and actions and, when the user opted
-// in, sends one anonymous daily summary. Nothing in a payload comes from
+// Package telemetry counts screen opens and actions and, unless the user
+// turned it off, sends one anonymous daily summary. Nothing in a payload comes from
 // GitLab or from the user: screens are package names, actions are the fixed
 // list in names.go.
 //
@@ -17,7 +17,7 @@ import (
 	"gitlab.com/codevita-solutions/glabby/internal/config"
 )
 
-// State is the user's choice: "unset" until the first-run question is answered.
+// State is the user's choice: "unset" until the first-start notice is answered.
 type State string
 
 // The three states of the config key.
@@ -163,7 +163,7 @@ func (c *Counter) consented() bool {
 	return false
 }
 
-// SetEnabled flips the counter, for the first-run answer. Turning it off
+// SetEnabled flips the counter, for the first-start answer. Turning it off
 // discards the counts held in memory and starts a new generation in the store
 // (which deletes the counts on disk and kills the ones other instances hold).
 // Turning it on takes the store's current generation, so the caller bumps

@@ -1,13 +1,20 @@
 # Privacy
 
-glabby can send a small, anonymous usage summary once a day. It does this only
-if you say yes. This page says exactly what is sent, what is never sent, and
-what happens to it.
+glabby can send a small, anonymous usage summary once a day. It is on by
+default and easy to turn off. This page says exactly what is sent, what is
+never sent, and what happens to it.
 
-## Off unless you opt in
+## On by default, easy to turn off
 
-- Telemetry is **off** until you agree. The first start asks once, and the
-  default answer is "no".
+- The first interactive start shows a notice that anonymous usage counts are
+  on. Press `n` on it to turn them off, or `enter` to continue.
+- Nothing is sent before the next day, so you can turn it off right away and
+  nothing will have left your machine.
+- Any time later: `glabby telemetry off`, `DO_NOT_TRACK=1` or
+  `--no-telemetry` (for one run).
+- An answer you gave earlier, on or off, is kept: the notice is not shown
+  again and nothing is changed.
+- Development builds have no receiver address and count nothing.
 - `DO_NOT_TRACK=1` in the environment always wins: nothing is counted or sent,
   whatever the configuration says. `--no-telemetry` does the same for one run.
 - `glabby telemetry show` prints the exact data that would be sent next, and
@@ -20,7 +27,7 @@ One JSON object per day, with these fields and nothing else:
 | Field | What it is |
 |---|---|
 | `schema` | the format version of this object (`1`) |
-| `install_id` | a random id made on your machine when you opted in; it is not derived from anything about you or your machine |
+| `install_id` | a random id made on your machine the first time counts are sent; it is not derived from anything about you or your machine |
 | `day` | the date the counts belong to (`YYYY-MM-DD`) |
 | `version` | the glabby version, e.g. `1.1.0` |
 | `os`, `arch` | the platform, e.g. `linux` and `amd64` |
@@ -47,8 +54,7 @@ EU).
 
 glabby 1.1.0 and earlier have no receiver address built in: with telemetry on,
 the counts are kept on your machine (`glabby telemetry show` prints them) and
-nothing is sent. A later release will turn sending on and say so in its
-changelog.
+nothing is sent. Later releases send them, as their changelog says.
 
 - **IP addresses.** The receiver does not read, log or store the IP address a
   request comes from. Like any service on the internet, Cloudflare's network
@@ -71,8 +77,9 @@ are counted from the numbers GitHub publishes for each release file.
 
 ## How to stop
 
-- `glabby config set-telemetry off` turns telemetry off. Nothing more is
-  counted or sent.
+- `glabby telemetry off` (or `glabby config set-telemetry off`) turns
+  telemetry off. Nothing more is counted or sent, and the pending counts are
+  deleted. `glabby telemetry on` turns it on again.
 - `glabby telemetry reset` throws away the current counts and install id and
   starts over with a new random id.
 - `DO_NOT_TRACK=1` turns it off for every run in that environment.

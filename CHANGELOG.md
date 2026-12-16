@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-16
+
+### Added
+
+- `glabby telemetry off` and `glabby telemetry on` turn the anonymous usage counts off and on.
+
+### Changed
+
+- Anonymous usage counts are now on by default for new installs. The first start shows a notice saying so; press `n` there, or run `glabby telemetry off`, to turn them off. Nothing is sent before the next day, and an answer you gave before (on or off) is kept.
+
+### Fixed
+
+- Builds without a telemetry receiver (development builds) no longer count usage.
+
 ## [1.2.0] - 2026-12-16
 
 ### Added

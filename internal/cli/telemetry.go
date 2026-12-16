@@ -32,7 +32,7 @@ type telemetryEnv struct {
 }
 
 // telemetryRun is the wired counter. Counter.SetEnabled is the seam for the
-// first-run answer.
+// first-start answer.
 type telemetryRun struct {
 	Counter *telemetry.Counter
 	// Flush sends the completed days; run it in a goroutine.
@@ -45,10 +45,14 @@ type telemetryRun struct {
 // telemetry out. The counter starts enabled only when the config says "on";
 // while it is off nothing is read, created, written or sent, and the install
 // id is created on the first send, not at start. It returns nil when there is
-// no counter.
+// no counter. A build without an endpoint (a dev build) counts nothing: it
+// would fix the version label of days the release binary later sends (#257).
 func wireTelemetry(deps *ui.Deps, cfgPath string, noFlag bool, env telemetryEnv) *telemetryRun {
 	cfg, err := config.LoadLenient(cfgPath)
 	if err != nil || !telemetry.Enabled(config.Config{Telemetry: "on"}, env.getenv, noFlag) {
+		return nil
+	}
+	if env.endpoint == "" {
 		return nil
 	}
 	dir, err := env.stateDir()

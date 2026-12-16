@@ -129,7 +129,7 @@ type Config struct {
 	Experimental []string `yaml:"experimental,omitempty"`
 	// CelebrateSound lets the celebrate experiment play its melody (see internal/celebrate).
 	CelebrateSound bool `yaml:"celebrate_sound,omitempty"`
-	// Telemetry is "on", "off" or "" (not asked yet, which counts as off); see internal/telemetry.
+	// Telemetry is "on", "off" or "" (the first-start notice was not answered yet: nothing is counted until it is); see internal/telemetry.
 	Telemetry string `yaml:"telemetry,omitempty"`
 	// TelemetryChosen is the local date (YYYY-MM-DD) the choice was made; `telemetry show` prints it.
 	TelemetryChosen string `yaml:"telemetry_chosen,omitempty"`

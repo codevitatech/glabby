@@ -25,7 +25,7 @@ please allow a few days.
 - API answers are bounded in size, number of items and time; downloads are
   bounded in size and stopped when they stall.
 - Copied commands are built only from names that pass a strict grammar.
-- Telemetry is off until you say yes and never contains GitLab content.
+- Telemetry is on by default, off with one key, and never contains GitLab content.
 
 ## Known limits
 

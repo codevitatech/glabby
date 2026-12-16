@@ -551,6 +551,8 @@ func (s *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return s, s.forward(s.resizeMsg())
 	case TickMsg:
 		return s, s.onTick()
+	case consentCommitMsg:
+		return s, s.consentCommit(m)
 	case ToastMsg:
 		s.showToast(m.Text, toastPlain)
 		s.countAction(m.Action)

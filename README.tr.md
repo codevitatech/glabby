@@ -402,7 +402,7 @@ Grafiği ya da logu açık olan pipeline veya job bittiğinde bir mesaj gösteri
 
 ## Telemetri
 
-Telemetri varsayılan olarak **kapalıdır**. İlk açılışta bir kez sorulur ve varsayılan cevap "hayır"dır (`n`, `esc` ya da `enter`). Yalnızca "evet" derseniz günde bir kez anonim sayaçlar gönderilebilir. Bir sayım dönemini yalnızca `config set-telemetry`, `telemetry reset` ve ilk açılıştaki soru bitirir; config'i elle düzenlemek bitirmez.
+Anonim kullanım sayaçları varsayılan olarak **açıktır** ve tek tuşla kapatılır. İlk etkileşimli açılışta bir bildirim gösterilir; kapatmak için `n` tuşuna basın (`enter` ya da `esc` devam eder). Sayaçlar günde en fazla bir kez gönderilir, ilk gönderim en erken ertesi gündür; yani hemen kapatırsanız makinenizden hiçbir şey çıkmaz. Kapatmanın başka yolları: `glabby telemetry off`, `DO_NOT_TRACK=1` ya da `--no-telemetry`. Daha önce verdiğiniz cevap (açık ya da kapalı) korunur. Bir sayım dönemini yalnızca `telemetry on|off`, `config set-telemetry`, `telemetry reset` ve ilk açılıştaki bildirim bitirir; config'i elle düzenlemek bitirmez. Endpoint'i olmayan geliştirme sürümleri hiçbir şey saymaz.
 
 Gönderilen: rastgele bir kurulum kimliği (makineden ya da kullanıcıdan türetilmez), sürüm, işletim sistemi ve mimari, günlük ekran ve eylem sayıları, aktif tema.
 
