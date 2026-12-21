@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"gitlab.com/codevita-solutions/glabby/internal/app"
 )
 
 func TestRecentAddDedupesAndCaps(t *testing.T) {
@@ -149,4 +152,45 @@ func checkParseError(t *testing.T, body string, err error) {
 	if errors.Unwrap(err) != nil {
 		t.Fatalf("err wraps raw json error: %v", errors.Unwrap(err))
 	}
+}
+
+func TestDefaultPathsIgnoreRelativeXDGStateHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Chdir(t.TempDir())
+	dir := filepath.Join(home, ".local", "state", app.Name)
+	for _, rel := range []string{"state", ".", "./x", "../x", " "} {
+		t.Setenv("XDG_STATE_HOME", rel)
+		r, err := DefaultRecent()
+		if err != nil || r.Path != filepath.Join(dir, "recent.json") {
+			t.Fatalf("%q: recent = %+v, err %v", rel, r, err)
+		}
+		writeDefaults(t, rel)
+		for _, name := range []string{"play.json", "celebrated.json"} {
+			if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+				t.Fatalf("%q: %s not under home: %v", rel, name, err)
+			}
+		}
+		if entries, _ := os.ReadDir("."); len(entries) != 0 {
+			t.Fatalf("%q: files landed in the working directory: %v", rel, entries)
+		}
+	}
+}
+
+// writeDefaults makes the default best and celebrated stores write their files.
+func writeDefaults(t *testing.T, rel string) {
+	t.Helper()
+	b, err := DefaultBest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Record("snake", 3); err != nil {
+		t.Fatalf("%q: %v", rel, err)
+	}
+	c, err := DefaultCelebrated()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.FirstToday(time.Now())
 }

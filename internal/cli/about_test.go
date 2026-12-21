@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	"gitlab.com/codevita-solutions/glabby/internal/app"
@@ -128,5 +130,33 @@ func TestConnectTokenCheckLineTerminalAndPipe(t *testing.T) {
 	}
 	if len(data) != 0 {
 		t.Fatalf("pipe text = %q, want empty", data)
+	}
+}
+
+func TestDebugStateDirIgnoresRelative(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Chdir(t.TempDir())
+	for _, rel := range []string{"state", ".", "../x", " "} {
+		t.Setenv("XDG_STATE_HOME", rel)
+		got, err := debugStateDir()
+		want := filepath.Join(home, ".local", "state", app.Name)
+		if err != nil || got != want {
+			t.Fatalf("%q: got %q, %v; want %q", rel, got, err, want)
+		}
+	}
+}
+
+// The home-dir error is wrapped once: xdg.Dir already says "resolve home dir".
+func TestDebugLoggerHomeErrorWrappedOnce(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("os.UserHomeDir reads USERPROFILE on Windows")
+	}
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_STATE_HOME", "state")
+	_, _, err := debugLogger(true)
+	if err == nil || strings.Count(err.Error(), "resolve home dir") != 1 {
+		t.Fatalf("err = %v; want one %q", err, "resolve home dir")
 	}
 }

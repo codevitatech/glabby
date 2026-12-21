@@ -580,3 +580,28 @@ func TestKeyringRefusedDebugLogIsSanitised(t *testing.T) {
 		}
 	}
 }
+
+func TestGlabTokenIgnoresRelativeXDGConfigHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Chdir(t.TempDir())
+	planted := "glpat-" + "planted" + "-token"
+	if err := os.MkdirAll(filepath.Join("cfg", "glab-cli"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	content := "hosts:\n  gitlab.com:\n    token: " + planted + "\n"
+	if err := os.WriteFile(filepath.Join("cfg", "glab-cli", "config.yml"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"cfg", "./cfg", "../x", " "} {
+		r := Resolver{Getenv: env(map[string]string{"XDG_CONFIG_HOME": rel})}
+		tok, src, err := r.Token(gitlabCtx)
+		if tok != "" || src == SourceGlab {
+			t.Fatalf("%q: resolved a token from the working directory (src %q)", rel, src)
+		}
+		if err != nil && strings.Contains(err.Error(), planted) {
+			t.Fatalf("%q: error leaks the planted token", rel)
+		}
+	}
+}

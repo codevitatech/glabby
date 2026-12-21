@@ -1,12 +1,12 @@
 package cli
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 
 	"gitlab.com/codevita-solutions/glabby/internal/app"
 	"gitlab.com/codevita-solutions/glabby/internal/auth"
+	"gitlab.com/codevita-solutions/glabby/internal/xdg"
 )
 
 // The closed sets the about screen shows; nothing else reaches ui.Deps.
@@ -46,13 +46,9 @@ func scopeClass(scopes []string) string {
 // debugStateDir is the directory that holds the debug log: the state
 // directory (XDG_STATE_HOME or ~/.local/state) plus the app name.
 func debugStateDir() (string, error) {
-	base := os.Getenv("XDG_STATE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		base = filepath.Join(home, ".local", "state")
+	base, err := xdg.StateHome()
+	if err != nil {
+		return "", err
 	}
 	return filepath.Join(base, app.Name), nil
 }

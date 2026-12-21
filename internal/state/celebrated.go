@@ -3,7 +3,6 @@ package state
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -11,6 +10,7 @@ import (
 
 	"gitlab.com/codevita-solutions/glabby/internal/app"
 	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/xdg"
 )
 
 const dayLayout = "2006-01-02"
@@ -32,13 +32,9 @@ type celebratedFile struct {
 // DefaultCelebrated returns the tracker backed by
 // $XDG_STATE_HOME/<app>/celebrated.json (beside recent.json).
 func DefaultCelebrated() (*Celebrated, error) {
-	base := os.Getenv("XDG_STATE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, fmt.Errorf("resolve home dir: %w", err)
-		}
-		base = filepath.Join(home, ".local", "state")
+	base, err := xdg.StateHome()
+	if err != nil {
+		return nil, err
 	}
 	return NewCelebrated(filepath.Join(base, app.Name, "celebrated.json")), nil
 }

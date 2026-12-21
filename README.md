@@ -81,7 +81,7 @@ on, the links below count the download (no address or other data is stored,
 see [PRIVACY.md](PRIVACY.md)) and then redirect to the file on GitLab:
 
 ```bash
-VERSION=1.2.0   # the release you want, without the leading v
+VERSION=1.2.2   # the release you want, without the leading v
 BASE=https://codevita.solutions/glabby/dl/$VERSION
 curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
 curl -LO "$BASE/checksums.txt"
@@ -325,13 +325,15 @@ ai:
 environment, then shows `[ai tool exited: <status>] press enter to return to
 glabby`. The prompt is cut to 100 KiB (24 KiB on Windows); if it is still too
 large, `a` is refused and `y` copies it. If the tool talks to a remote model,
-the prompt text leaves your machine; the preview help (`?`) says so, and the
-argument is visible in your process list like any command-line argument.
+the prompt text leaves your machine; the preview help (`?`) says so. The prompt
+is passed as a command-line argument, and on most systems other local accounts
+can read a process's arguments while the tool runs: it is redacted, not private.
 
 A CI log is text somebody else wrote, so it can contain instructions for the
 model. glabby puts it under a fixed warning line in an `## Untrusted CI data`
 block, removes hidden characters, refuses flags that let a tool act without
-asking (`--dangerously-skip-permissions`, `--yolo` and similar), and starts the
+asking (`--dangerously-skip-permissions`, `--yolo`, codex `--full-auto` and
+similar; a wrapper script that turns approvals off is not caught), and starts the
 tool in a new empty temporary folder so it cannot see or change your files
 unless you ask. `ai.workdir: start` runs it in the directory glabby was started
 in instead; do that only with a tool that asks before it acts.

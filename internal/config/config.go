@@ -18,6 +18,7 @@ import (
 	"gitlab.com/codevita-solutions/glabby/internal/app"
 	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/xdg"
 )
 
 const defaultPoll = 5 * time.Second
@@ -210,13 +211,9 @@ func tightenIfAppOwned(path string) error {
 
 // DefaultPath returns $XDG_CONFIG_HOME/<app>/config.yaml, falling back to ~/.config.
 func DefaultPath() (string, error) {
-	base := os.Getenv("XDG_CONFIG_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("resolve home dir: %w", err)
-		}
-		base = filepath.Join(home, ".config")
+	base, err := xdg.ConfigHome()
+	if err != nil {
+		return "", err
 	}
 	return filepath.Join(base, app.Name, "config.yaml"), nil
 }

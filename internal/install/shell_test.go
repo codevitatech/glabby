@@ -97,7 +97,11 @@ func checkStubs(t *testing.T, sh, marker, lsFile string) {
 	if _, err := os.Stat(marker); err == nil {
 		t.Errorf("%s: an external printf ran", sh)
 	}
-	if ls, _ := os.ReadFile(lsFile); !strings.HasPrefix(string(ls), "-rw------- ") {
+	// ls may mark the mode with @ (macOS extended attributes), + (ACL) or .
+	// (SELinux context); only the nine permission bits matter here.
+	ls, _ := os.ReadFile(lsFile)
+	mode, _, _ := strings.Cut(string(ls), " ")
+	if strings.TrimRight(mode, "@+.") != "-rw-------" {
 		t.Errorf("%s: netrc mode: %q", sh, ls)
 	}
 }

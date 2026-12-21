@@ -249,3 +249,97 @@ func plainSecretValue(value string) (string, bool) {
 	}
 	return "Z" + value + "9", true
 }
+
+// auditTail is 20 token characters; prefixes are joined at run time (#244) so
+// secret scanners skip the fixtures.
+const auditTail = "Ab3dEf6hIj9lMn2pQr5T"
+
+const (
+	pgpBegin = "-----BEGIN PGP PRIVATE" + " KEY BLOCK-----"
+	pgpEnd   = "-----END PGP PRIVATE" + " KEY BLOCK-----"
+	sshBegin = "-----BEGIN OPENSSH PRIVATE" + " KEY-----"
+)
+
+// TestRedactAuditForms covers the forms the v1.2.2 security audit found
+// unmasked (#266 F1, #267 F2, #268 F3, #269 F4) and guards what must stay.
+func TestRedactAuditForms(t *testing.T) {
+	masked := []struct {
+		name, input string
+		secrets     []string // must be gone
+		keep        []string // must stay readable
+	}{
+		{"dotted password", "+spring.datasource.password=hunter2hunter2", []string{"hunter2hunter2"}, []string{"spring.datasource.password="}},
+		{"dotted secret key", "+app.secret.key=abcdef123456", []string{"abcdef123456"}, []string{"app.secret.key="}},
+		{"helm set", "+helm upgrade --set db.password=hunter2hunter2", []string{"hunter2hunter2"}, []string{"db.password="}},
+		{"xml element", "+<password>hunter2hunter2</password>", []string{"hunter2hunter2"}, []string{"<password>", "</password>"}},
+		{"dockerfile env", "+ENV DB_PASS hunter2hunter2", []string{"hunter2hunter2"}, []string{"ENV DB_PASS"}},
+		{"xml attribute", `+<add key="ApiKey" value="abc123def456" />`, []string{"abc123def456"}, []string{`key="ApiKey"`, "value="}},
+		{"empty user url", "+REDIS_URL=redis://:hunter2hunter2@cache:6379/0", []string{"hunter2hunter2"}, []string{"redis://", "cache:6379/0"}},
+		{"slash in password", "+postgres://admin:ab/cd+ef@db/app", []string{"ab/cd+ef", "cd+ef"}, []string{"postgres://", "db/app"}},
+		{"at in password", "+postgres://admin:S3cr3tP@ss@db/app", []string{"S3cr3tP", "ss@"}, []string{"db/app"}},
+		{"curl -u", "+curl -u admin:hunter2hunter2 https://x", []string{"hunter2hunter2"}, []string{"curl -u", "https://x"}},
+		{"curl --user", "curl --user admin:hunter2hunter2 https://x", []string{"hunter2hunter2"}, []string{"https://x"}},
+		{"glft", "+x glft-" + auditTail, []string{auditTail}, nil},
+		{"glcbt", "+x glcbt-64_" + auditTail, []string{auditTail}, nil},
+		{"glimt", "+x glimt-" + auditTail, []string{auditTail}, nil},
+		{"glsoat", "+x glsoat-" + auditTail, []string{auditTail}, nil},
+		{"glffct", "+x glffct-" + auditTail, []string{auditTail}, nil},
+		{"glagent", "+x glagent-" + auditTail, []string{auditTail}, nil},
+		{"runner id", "+x GR1348941" + auditTail, []string{auditTail}, nil},
+		{
+			"pgp block", "+" + pgpBegin + "\n+lQVYBGRxyzAAEADcQ1w8zYkP\n+9fX2mNb7LpQwErTyUiOpAsDf\n+=AbCd\n+" + pgpEnd,
+			[]string{"lQVYBGRxyzAAEADcQ1w8zYkP", "9fX2mNb7LpQwErTyUiOpAsDf", "=AbCd"},
+			nil,
+		},
+		{
+			"cut ssh block", "x\n" + sshBegin + "\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmU\nQyNTUxOQAAACBabcdefghijklmnop\n",
+			[]string{"b3BlbnNzaC1rZXktdjEAAAAABG5vbmU", "QyNTUxOQAAACBabcdefghijklmnop"},
+			nil,
+		},
+	}
+	for _, tt := range masked {
+		t.Run(tt.name, func(t *testing.T) { checkAuditMasked(t, tt.input, tt.secrets, tt.keep) })
+	}
+	unchanged := []string{
+		"+spring.datasource.url=jdbc:postgresql://db/app",
+		"+app.name=glabby",
+		"+<name>glabby</name>",
+		"+ENV PATH /usr/local/bin",
+		"+ENV LANG en_US.UTF-8",
+		`+<add key="Timeout" value="30" />`,
+		"+curl -u admin https://x",
+		"+https://example.test/a@b/c",
+		"+ssh://git@github.com/x/y.git",
+		"+c.Token = tok",
+		"+<keyring>file</keyring>",
+		"+docker run -u 1000:1000 img",
+		"+https://example.test:8080/users/me@x",
+		"+self.token: str",
+		"+std::map<Key> m < n;",
+	}
+	for _, in := range unchanged {
+		t.Run("keeps "+in, func(t *testing.T) {
+			if got, count := Redact(in); got != in || count != 0 {
+				t.Errorf("Redact(%q) = (%q, %d), want unchanged", in, got, count)
+			}
+		})
+	}
+}
+
+func checkAuditMasked(t *testing.T, input string, secrets, keep []string) {
+	t.Helper()
+	got, count := Redact(input)
+	for _, s := range secrets {
+		if strings.Contains(got, s) {
+			t.Errorf("Redact(%q) = %q; %q survived", input, got, s)
+		}
+	}
+	for _, k := range keep {
+		if !strings.Contains(got, k) {
+			t.Errorf("Redact(%q) = %q; lost %q", input, got, k)
+		}
+	}
+	if !strings.Contains(got, maskToken) || count < 1 {
+		t.Errorf("Redact(%q) = (%q, %d); want a marker", input, got, count)
+	}
+}

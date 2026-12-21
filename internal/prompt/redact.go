@@ -6,7 +6,7 @@ import (
 )
 
 var (
-	gitLabTokenPattern = regexp.MustCompile(`(?i)\b(?:glpat|gloas|glrt|gldt|glptt)-[A-Za-z0-9_-]+`)
+	gitLabTokenPattern = regexp.MustCompile(`(?i)\b(?:(?:glpat|gloas|glrt|gldt|glptt|glft|glcbt|glimt|glsoat|glffct|glagent)-|gr1348941)[A-Za-z0-9_-]+`)
 	headerPattern      = regexp.MustCompile(`(?i)\b(?:authorization|private-token)\s*:\s*[^\r\n]*`)
 	privateKeyPattern  = regexp.MustCompile(`-----BEGIN [^-]*KEY-----[\s\S]*?-----END [^-]*KEY-----`)
 	urlCredential      = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)?[^:/@\s]+:[^/@\s]+@([^/\s?#]+)`)
@@ -28,6 +28,7 @@ func Redact(s string) (string, int) {
 
 func redactWith(s, marker string) (string, int) {
 	total := 0
+	s, total = redactPrivateKeys(s, total, marker)
 	s, total = replaceMatches(headerPattern, s, total, marker)
 	s, total = redactSensitiveVariables(s, total, marker)
 	for _, pattern := range []*regexp.Regexp{
@@ -36,6 +37,8 @@ func redactWith(s, marker string) (string, int) {
 	} {
 		s, total = replaceMatches(pattern, s, total, marker)
 	}
+	s, total = redactURLUserinfo(s, total, marker)
+	s, total = redactBasicAuthFlags(s, total, marker)
 	s, total = replaceURLCredentials(s, total, marker)
 
 	matches := encodedRunPattern.FindAllStringIndex(s, -1)
@@ -62,72 +65,110 @@ func redactWith(s, marker string) (string, int) {
 	return out.String(), total
 }
 
-func redactSensitiveVariables(s string, total int, marker string) (string, int) {
-	var out strings.Builder
-	last := 0
-	for i := 0; i < len(s); {
-		keyStart, keyEnd, valueStart, walrus, ok := parseCredentialKey(s, i)
-		if !ok {
-			i = nextScanPosition(s, i)
-			continue
-		}
-		name := strings.Trim(s[keyStart:keyEnd], "\"'")
-		if !isSensitiveVariable(name) {
-			i = keyEnd
-			continue
-		}
-		valueEnd := credentialValueEnd(s, valueStart)
-		if valueEnd <= valueStart || !isLiteralValue(s, valueStart, valueEnd, walrus) {
-			i = keyEnd
-			continue
-		}
-		out.WriteString(s[last:valueStart])
-		valueQuote := byte(0)
-		if isQuote(s[valueStart]) {
-			valueQuote = s[valueStart]
-			out.WriteByte(valueQuote)
-		}
-		out.WriteString(marker)
-		if valueQuote != 0 {
-			out.WriteByte(valueQuote)
-		}
-		last = valueEnd
-		total++
-		i = max(keyEnd, valueEnd)
-	}
-	if last == 0 {
-		return s, total
-	}
-	out.WriteString(s[last:])
-	return out.String(), total
+// credKey is a parsed "key<sep>value" start.
+type credKey struct {
+	start, end, valueStart int
+	name                   string // the key without quotes
+	sep                    byte   // '=' or ':'
+	walrus                 bool   // a ":=" declaration
+	quoted                 bool
 }
 
 // parseCredentialKey parses "key<sep>value" at start. walrus reports a ":="
 // declaration, whose value counts only when it is a quoted literal. A
 // comparison ("==") is not an assignment.
-func parseCredentialKey(s string, start int) (keyStart, keyEnd, valueStart int, walrus, ok bool) {
+func parseCredentialKey(s string, start int) (credKey, bool) {
 	if start > 0 && !isCredentialBoundary(s[start-1]) {
-		return 0, 0, 0, false, false
+		return credKey{}, false
 	}
-	keyStart, keyEnd, ok = parseKeyAfterPrefix(s, skipKeyPrefix(s, start))
+	var k credKey
+	var ok bool
+	k.start, k.end, ok = parseKeyAfterPrefix(s, skipKeyPrefix(s, start))
 	if !ok {
-		return 0, 0, 0, false, false
+		return credKey{}, false
 	}
-	i := skipSpaces(s, keyEnd)
+	k.name = strings.Trim(s[k.start:k.end], "\"'")
+	k.quoted = k.start > 0 && isQuote(s[k.start-1]) && k.end < len(s) && s[k.end-1] == s[k.start-1]
+	i := skipSpaces(s, k.end)
 	if !hasAssignmentSeparator(s, i) {
-		return 0, 0, 0, false, false
+		return credKey{}, false
 	}
+	k.sep = s[i]
 	next := byte(0)
 	if i+1 < len(s) {
 		next = s[i+1]
 	}
 	switch {
 	case s[i] == '=' && next == '=':
-		return 0, 0, 0, false, false
+		return credKey{}, false
 	case s[i] == ':' && next == '=':
-		return keyStart, keyEnd, skipSpaces(s, i+2), true, true
+		k.walrus = true
+		k.valueStart = skipSpaces(s, i+2)
+		return k, true
 	}
-	return keyStart, keyEnd, skipSpaces(s, i+1), false, true
+	k.valueStart = skipSpaces(s, i+1)
+	if strings.Contains(k.name, ".") && !k.quoted {
+		return dottedKey(s, k, i)
+	}
+	return k, true
+}
+
+// dottedKey applies the rule for a dotted bare key (a.b.password=x), a property
+// or a flag: written without spaces it is accepted; written with spaces it must
+// be the first token of a properties-style line, since "c.Token = tok" and
+// "self.token: str" are code. The separator is at s[sep].
+func dottedKey(s string, k credKey, sep int) (credKey, bool) {
+	if sep == k.end && s[sep] == '=' {
+		return k, true
+	}
+	if !isPropertyLine(s, k.start, k.name) {
+		return credKey{}, false
+	}
+	// A dotted name is also Go and Python code ("t.token = tok", "c.cfg.token
+	// = tok"): written "key = value" it counts only with a value that is not a
+	// plain word; "key: value" with two dots counts always.
+	if (strings.Count(k.name, ".") < 2 || s[sep] == '=') && !hasNonLetter(s[k.valueStart:credentialValueEnd(s, k.valueStart)]) {
+		return credKey{}, false
+	}
+	k.walrus = true // a field access or a call is code, not a value
+	return k, true
+}
+
+func hasNonLetter(v string) bool {
+	for i := range len(v) {
+		if c := v[i]; c < 'A' || c > 'Z' && c < 'a' || c > 'z' {
+			return true
+		}
+	}
+	return false
+}
+
+// isPropertyLine reports whether the dotted key at keyStart is the first token
+// of its line (after a diff marker, indent and list dash) and looks like a
+// property name: lower case segments, not a field of self or this.
+func isPropertyLine(s string, keyStart int, name string) bool {
+	for j := keyStart - 1; j >= 0 && s[j] != '\n'; j-- {
+		if c := s[j]; c != ' ' && c != '\t' && c != '+' && c != '-' {
+			return false
+		}
+	}
+	if name != strings.ToLower(name) {
+		return false
+	}
+	switch name[:strings.IndexByte(name, '.')] {
+	case "self", "this", "cls", "me", "it", "args", "opts", "cfg", "conf", "config":
+		return false
+	}
+	return true
+}
+
+// isSensitiveName judges a variable or key name; a dotted name by its last
+// segment only (spring.session.timeout is a timeout, app.secret.key a key).
+func isSensitiveName(name string) bool {
+	if i := strings.LastIndexByte(name, '.'); i >= 0 {
+		name = name[i+1:]
+	}
+	return isSensitiveVariable(name)
 }
 
 func skipKeyPrefix(s string, i int) int {
@@ -153,7 +194,7 @@ func parseKeyAfterPrefix(s string, start int) (int, int, bool) {
 		return parseQuotedKey(s, start)
 	}
 	end := start
-	for end < len(s) && isIdentifierByte(s[end]) {
+	for end < len(s) && (isIdentifierByte(s[end]) || s[end] == '.' && end > start) {
 		end++
 	}
 	return start, end, end > start
@@ -163,7 +204,9 @@ func parseQuotedKey(s string, start int) (int, int, bool) {
 	quote := s[start]
 	keyStart := start + 1
 	end := strings.IndexByte(s[keyStart:], quote)
-	if end < 0 {
+	// A key is on one line: pairing quotes across lines made prose such as
+	// "':' or '='" look like a key (!252).
+	if end < 0 || strings.IndexByte(s[keyStart:keyStart+end], '\n') >= 0 {
 		return 0, 0, false
 	}
 	return keyStart, keyStart + end + 1, true
@@ -191,6 +234,10 @@ func credentialValueEnd(s string, start int) int {
 		}
 	}
 	for end := start; end < len(s); end++ {
+		if s[end] == '\\' && end+1 < len(s) && s[end+1] != '\n' && isCredentialBoundary(s[end+1]) {
+			end++ // an escaped separator (a\,b) belongs to the value
+			continue
+		}
 		if isCredentialBoundary(s[end]) {
 			return end
 		}
@@ -200,7 +247,7 @@ func credentialValueEnd(s string, start int) int {
 
 func isCredentialBoundary(b byte) bool {
 	switch b {
-	case 0, ' ', '\t', '\n', ';', '&', '|', ',', '(', ')', '{', '}', '[', ']', '"', '\'':
+	case 0, ' ', '\t', '\r', '\n', ';', '&', '|', ',', '(', ')', '{', '}', '[', ']', '"', '\'':
 		return true
 	default:
 		return false
@@ -236,6 +283,9 @@ func replaceURLCredentials(s string, total int, marker string) (string, int) {
 	var out strings.Builder
 	last := 0
 	for _, match := range matches {
+		if isMaskedPassword(s[match[0]:match[4]], marker) {
+			continue // already masked: the text stays as it is
+		}
 		out.WriteString(s[last:match[0]])
 		if match[2] >= 0 {
 			out.WriteString(s[match[2]:match[3]])
@@ -247,6 +297,14 @@ func replaceURLCredentials(s string, total int, marker string) (string, int) {
 	}
 	out.WriteString(s[last:])
 	return out.String(), total
+}
+
+// isMaskedPassword reports whether the password of "user:password@" (the text
+// of a urlCredential match up to the host) is already the marker.
+func isMaskedPassword(userinfo, marker string) bool {
+	userinfo = strings.TrimSuffix(userinfo, "@")
+	i := strings.LastIndexByte(userinfo, ':')
+	return i >= 0 && (userinfo[i+1:] == marker || userinfo[i+1:] == maskToken)
 }
 
 func isCommitSHA(s string, start int, value string) bool {

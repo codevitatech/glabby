@@ -303,7 +303,9 @@ func (t *Transport) recordHistoryLocked(resp *http.Response) {
 }
 
 // Snapshot returns a copy of the current stats. Once the window's Reset time
-// has passed, the observed numbers are stale and reported as unobserved.
+// has passed, the observed numbers are stale and reported as unobserved; Limit
+// is kept on purpose, so the top bar can tell "idle" (a quiet window) from
+// "never observed" (#245).
 func (t *Transport) Snapshot() Stats {
 	t.init()
 	t.mu.Lock()

@@ -13,6 +13,7 @@ import (
 
 	"gitlab.com/codevita-solutions/glabby/internal/app"
 	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/xdg"
 )
 
 const (
@@ -29,13 +30,9 @@ type Recent struct {
 
 // DefaultRecent returns $XDG_STATE_HOME/<app>/recent.json, falling back to ~/.local/state.
 func DefaultRecent() (Recent, error) {
-	base := os.Getenv("XDG_STATE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return Recent{}, fmt.Errorf("resolve home dir: %w", err)
-		}
-		base = filepath.Join(home, ".local", "state")
+	base, err := xdg.StateHome()
+	if err != nil {
+		return Recent{}, err
 	}
 	return Recent{Path: filepath.Join(base, app.Name, "recent.json"), Max: defaultMax}, nil
 }
@@ -68,16 +65,16 @@ func decodeRecent(data []byte, m map[string][]string) error {
 	if err != nil {
 		return err
 	}
-	if token == nil {
-		return nil
+	if token != nil {
+		open, ok := token.(json.Delim)
+		if !ok || open != '{' {
+			return errors.New("recent projects must be an object")
+		}
+		if err := decodeRecentObject(dec, m); err != nil {
+			return err
+		}
 	}
-	open, ok := token.(json.Delim)
-	if !ok || open != '{' {
-		return errors.New("recent projects must be an object")
-	}
-	if err := decodeRecentObject(dec, m); err != nil {
-		return err
-	}
+	// A top-level null is an empty file too, but nothing may follow it (#275).
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
 		return errors.New("trailing recent projects data")
 	}

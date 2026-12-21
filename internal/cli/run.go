@@ -296,7 +296,7 @@ func debugLogger(enabled bool) (*slog.Logger, func(), error) {
 	}
 	dir, err := debugStateDir()
 	if err != nil {
-		return nil, nil, fmt.Errorf("resolve home dir: %w", err)
+		return nil, nil, err // already "resolve home dir: …" (xdg.Dir)
 	}
 	f, err := openSafeDebugLog(dir)
 	if err != nil {

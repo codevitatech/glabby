@@ -511,3 +511,18 @@ func TestTelemetryFieldsRoundTrip(t *testing.T) {
 		t.Fatalf("unset telemetry must not be written: %s", raw)
 	}
 }
+
+func TestDefaultPathIgnoresRelativeXDGConfigHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Chdir(t.TempDir())
+	for _, rel := range []string{"cfg", ".", "./x", "../x", " "} {
+		t.Setenv("XDG_CONFIG_HOME", rel)
+		got, err := DefaultPath()
+		want := filepath.Join(home, ".config", app.Name, "config.yaml")
+		if err != nil || got != want {
+			t.Fatalf("%q: got %q, %v; want %q", rel, got, err, want)
+		}
+	}
+}

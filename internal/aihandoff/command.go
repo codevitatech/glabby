@@ -36,16 +36,14 @@ func Parse(cfg config.AIConfig, lookPath func(string) (string, error)) (Command,
 		return Command{}, fmt.Errorf(`ai.command needs exactly one "{prompt}" element`)
 	}
 
-	if flag := permissiveFlag(argv[1:]); flag != "" {
+	if flag := permissiveFlag(toolName(argv[0]), argv[1:]); flag != "" {
 		return Command{}, fmt.Errorf("ai.command: %s lets the tool act without asking; remove it", flag)
 	}
 	if cfg.Workdir != "" && cfg.Workdir != "start" {
 		return Command{}, fmt.Errorf(`ai.workdir must be empty or "start"`)
 	}
 
-	tool := filepath.Base(argv[0])
-	tool = strings.TrimSuffix(tool, ".exe")
-	tool = textsafe.Ident(tool)
+	tool := textsafe.Ident(toolName(argv[0]))
 	if lookPath == nil {
 		lookPath = exec.LookPath
 	}
@@ -65,10 +63,19 @@ func Parse(cfg config.AIConfig, lookPath func(string) (string, error)) (Command,
 	}, nil
 }
 
-func permissiveFlag(args []string) string {
+// toolName is the executable's base name without ".exe".
+func toolName(exe string) string {
+	return strings.TrimSuffix(filepath.Base(exe), ".exe")
+}
+
+func permissiveFlag(tool string, args []string) string {
 	for i, arg := range args {
 		if flag := permissiveArgument(arg); flag != "" {
 			return flag
+		}
+		// -f is too common to refuse for every tool; for cursor-agent it is --force.
+		if tool == "cursor-agent" && arg == "-f" {
+			return arg
 		}
 		if i+1 < len(args) && permissiveValue(arg, args[i+1]) {
 			return arg
@@ -83,6 +90,10 @@ func permissiveArgument(arg string) string {
 	}
 	if isPermissiveShortCluster(arg) {
 		return "-y"
+	}
+	// A short option with its value attached: codex -anever, -sdanger-full-access.
+	if len(arg) > 2 && arg[0] == '-' && arg[1] != '-' && permissiveValue(arg[:2], arg[2:]) {
+		return arg[:2]
 	}
 	base, value, hasValue := strings.Cut(arg, "=")
 	if !hasValue {
@@ -101,7 +112,10 @@ func isPermissiveShortCluster(arg string) bool {
 func isPermissiveFlag(flag string) bool {
 	switch flag {
 	case "--dangerously-skip-permissions", "--allow-dangerously-skip-permissions",
-		"--trust-all-tools", "--yolo", "-y":
+		"--trust-all-tools", "--yolo", "-y",
+		// codex, Copilot CLI, aider, cursor-agent (#270).
+		"--full-auto", "--dangerously-bypass-approvals-and-sandbox",
+		"--allow-all-tools", "--yes-always", "--force":
 		return true
 	default:
 		return false
@@ -116,6 +130,21 @@ func permissiveValue(flag, value string) bool {
 		return value == "yolo" || value == "auto_edit"
 	case "--mode":
 		return value == "auto" || value == "accept-edits"
+	case "-a", "--ask-for-approval":
+		return value == "never"
+	case "-s", "--sandbox":
+		return value == "danger-full-access"
+	case "-c", "--config":
+		// codex config overrides: key=value, the value possibly quoted.
+		key, v, _ := strings.Cut(value, "=")
+		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		switch strings.TrimSpace(key) {
+		case "approval_policy":
+			return v == "never"
+		case "sandbox_mode":
+			return v == "danger-full-access"
+		}
+		return false
 	default:
 		return false
 	}

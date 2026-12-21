@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-21
+
+### Fixed
+
+- Prompts (preview, clipboard, AI handoff) mask more secret forms: dotted keys (`spring.datasource.password=`, also quoted in JSON or YAML), XML elements and `key`/`value` attributes, plist `<key>`/`<string>` pairs, Dockerfile `ENV NAME value` (also in docker build logs), every form of URL userinfo and `curl -u`, Kubernetes, ECS and Terraform name/value pairs, YAML block scalars, PGP and cut-off private key blocks, and the GitLab token prefixes `glft`, `glcbt`, `glimt`, `glsoat`, `glffct`, `glagent` and `GR1348941`. Ordinary code such as `c.cfg.token = tok` and keys such as `token.ttl=60` stay readable.
+- `ai.command` also refuses codex `--full-auto`, `--dangerously-bypass-approvals-and-sandbox`, `-a`/`--ask-for-approval never`, `-s`/`--sandbox danger-full-access` and the same settings through `-c`/`--config`, Copilot CLI `--allow-all-tools`, aider `--yes-always` and cursor-agent `-f`/`--force`; the docs no longer say the prompt argument is visible only to your own user.
+- The top bar says `idle` instead of `API —` when no request was made in the current rate-limit window.
+- A relative `XDG_STATE_HOME` or `XDG_CONFIG_HOME` is ignored, as the XDG spec says; files no longer land in the working directory.
+- `recent.json` with data after a top-level `null` is reported as invalid instead of read as empty.
+- The Docker image is built with Go 1.27.5: the build stage pins `golang:1.27.5-alpine` by digest.
+
 ## [1.2.1] - 2026-12-16
 
 ### Added

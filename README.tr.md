@@ -55,7 +55,7 @@ glabby, gün boyu açık tuttuğunuz GitLab sayfalarını tek bir terminalde top
 Sisteminize uygun arşivi indirin (linux, darwin, windows; amd64, arm64), `checksums.txt` ile karşılaştırın ve `glabby` ikilisini `PATH` içinde bir yere koyun. v1.1.0 ve sonrasında aşağıdaki bağlantılar indirmeyi sayar (adres ya da başka bir veri saklanmaz, bkz. [PRIVACY.md](PRIVACY.md)) ve dosyaya GitLab'a yönlendirir:
 
 ```bash
-VERSION=1.2.0   # istediğiniz sürüm, başında v olmadan
+VERSION=1.2.2   # istediğiniz sürüm, başında v olmadan
 BASE=https://codevita.solutions/glabby/dl/$VERSION
 curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
 curl -LO "$BASE/checksums.txt"
@@ -491,8 +491,8 @@ ai:
   # workdir: start    # glabby'nin başlatıldığı dizinde çalıştır
 ```
 
-`a` glabby'yi askıya alır, aracı GitLab ortam değişkenleri çıkarılmış olarak çalıştırır, sonra `[ai tool exited: <durum>] press enter to return to glabby` satırını gösterir. Prompt 100 KiB ile (Windows'ta 24 KiB) sınırlıdır; yine de büyükse `a` reddedilir, `y` kopyalar. Araç uzaktaki bir modele bağlanıyorsa prompt metni makinenizden çıkar; önizleme yardımı (`?`) bunu söyler, argüman da her komut satırı argümanı gibi süreç listenizde görünür.
+`a` glabby'yi askıya alır, aracı GitLab ortam değişkenleri çıkarılmış olarak çalıştırır, sonra `[ai tool exited: <durum>] press enter to return to glabby` satırını gösterir. Prompt 100 KiB ile (Windows'ta 24 KiB) sınırlıdır; yine de büyükse `a` reddedilir, `y` kopyalar. Araç uzaktaki bir modele bağlanıyorsa prompt metni makinenizden çıkar; önizleme yardımı (`?`) bunu söyler. Prompt komut satırı argümanı olarak verilir ve çoğu sistemde araç çalıştığı sürece makinedeki diğer kullanıcılar bir sürecin argümanlarını okuyabilir: prompt maskelenmiştir ama gizli değildir.
 
-CI logu başkasının yazdığı bir metindir; modele yönelik talimat içerebilir. glabby onu sabit bir uyarı satırının altında `## Untrusted CI data` bloğuna koyar, gizli karakterleri siler, aracın sormadan işlem yapmasına izin veren bayrakları (`--dangerously-skip-permissions`, `--yolo` ve benzerleri) reddeder ve aracı yeni, boş bir geçici klasörde başlatır; siz istemedikçe dosyalarınızı göremez ya da değiştiremez. `ai.workdir: start` onu glabby'nin başlatıldığı dizinde çalıştırır; bunu yalnızca işlem yapmadan önce soran bir araçla yapın.
+CI logu başkasının yazdığı bir metindir; modele yönelik talimat içerebilir. glabby onu sabit bir uyarı satırının altında `## Untrusted CI data` bloğuna koyar, gizli karakterleri siler, aracın sormadan işlem yapmasına izin veren bayrakları (`--dangerously-skip-permissions`, `--yolo`, codex `--full-auto` ve benzerleri; onayları kapatan bir sarmalayıcı betik yakalanmaz) reddeder ve aracı yeni, boş bir geçici klasörde başlatır; siz istemedikçe dosyalarınızı göremez ya da değiştiremez. `ai.workdir: start` onu glabby'nin başlatıldığı dizinde çalıştırır; bunu yalnızca işlem yapmadan önce soran bir araçla yapın.
 
 İkisi de açıkken bir MR'ın özetinde `P`, özetin zaten okuduğu verilerden (ek istek yok) bir review prompt'u hazırlar: MR bilgileri, açıklama, her dosyanın diff'i ve pipeline, `## Untrusted MR data` altında. Her satır job logu gibi maskelenir; genelde sır içeren dosyalar (`.env*`, `*.pem`, `*.key`, `id_rsa*`, kubeconfig ve benzerleri) dosya listesinde (`f`) siz seçmedikçe dışarıda kalır. Boyut sınırı aşılırsa önce üretilmiş dosyalar ve test verileri, sonra en büyük diff'ler çıkarılır. GitLab'e hiçbir şey yazılmaz.

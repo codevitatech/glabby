@@ -816,18 +816,7 @@ func (s *Shell) topBar() string {
 	}
 	pollPart := pollStyle.Render("⟳ " + s.effectivePoll(st))
 
-	var apiPart string
-	if st.Observed && st.Limit > 0 {
-		filled := min(gaugeCells, max(0, st.Remaining*gaugeCells/st.Limit))
-		filledStyle := theme.OK
-		if st.Remaining*2 <= st.Limit {
-			filledStyle = theme.Warn
-		}
-		bar := filledStyle.Render(strings.Repeat("▰", filled)) + theme.Dim.Render(strings.Repeat("▱", gaugeCells-filled))
-		apiPart = theme.Dim.Render("API ") + bar + fmt.Sprintf(" %d", st.Remaining) + theme.Dim.Render(fmt.Sprintf("/%d", st.Limit))
-	} else {
-		apiPart = theme.Dim.Render("API —")
-	}
+	apiPart := apiGauge(st)
 	right := pollPart + "   " + apiPart + " "
 	base := right
 	right = s.withDownload(right, ansi.StringWidth(left))
@@ -838,6 +827,25 @@ func (s *Shell) topBar() string {
 	}
 	left = ansi.Truncate(left, max(0, s.width-ansi.StringWidth(right)-1), "")
 	return textfmt.JoinLR(left, right, s.width)
+}
+
+// apiGauge is the top bar's rate-limit part: the live gauge while the window
+// is open, "idle" once it passed without a request, "API —" before the first
+// response that carried rate-limit headers.
+func apiGauge(st ratelimit.Stats) string {
+	if st.Limit <= 0 {
+		return theme.Dim.Render("API —")
+	}
+	if !st.Observed {
+		return theme.Dim.Render("API " + strings.Repeat("▱", gaugeCells) + " idle")
+	}
+	filled := min(gaugeCells, max(0, st.Remaining*gaugeCells/st.Limit))
+	filledStyle := theme.OK
+	if st.Remaining*2 <= st.Limit {
+		filledStyle = theme.Warn
+	}
+	bar := filledStyle.Render(strings.Repeat("▰", filled)) + theme.Dim.Render(strings.Repeat("▱", gaugeCells-filled))
+	return theme.Dim.Render("API ") + bar + fmt.Sprintf(" %d", st.Remaining) + theme.Dim.Render(fmt.Sprintf("/%d", st.Limit))
 }
 
 // ctxName is the context name safe to draw: it comes from a config file the

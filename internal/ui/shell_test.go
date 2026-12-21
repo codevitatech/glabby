@@ -1707,3 +1707,61 @@ func TestShellToastTextIsSanitised(t *testing.T) {
 	s.Update(ToastMsg{Text: "saved as default for " + hostileText})
 	assertTerminalSafe(t, s.View())
 }
+
+func TestTopBarIdleWhenWindowPassed(t *testing.T) {
+	s, _ := newTestShell(t, ratelimit.Stats{Observed: false, Limit: 2000, Remaining: 1873})
+	out := ansi.Strip(s.topBar())
+	if !strings.Contains(out, "API ▱▱▱▱▱▱ idle") {
+		t.Errorf("want idle gauge in %q", out)
+	}
+	if strings.Contains(out, "1873") || strings.Contains(out, "API —") {
+		t.Errorf("stale numbers or dash in %q", out)
+	}
+}
+
+func TestTopBarNeverObservedKeepsDash(t *testing.T) {
+	s, _ := newTestShell(t, ratelimit.Stats{})
+	if out := ansi.Strip(s.topBar()); !strings.Contains(out, "API —") {
+		t.Errorf("want dash in %q", out)
+	}
+}
+
+func TestTopBarIdleThenLiveAgain(t *testing.T) {
+	s, _ := newTestShell(t, ratelimit.Stats{Limit: 2000, Remaining: 1873})
+	if out := ansi.Strip(s.topBar()); !strings.Contains(out, "idle") {
+		t.Fatalf("want idle in %q", out)
+	}
+	s.deps.Client.(*gitlabtest.Fake).Stats.Observed = true
+	out := ansi.Strip(s.topBar())
+	if !strings.Contains(out, "1873/2000") || strings.Contains(out, "idle") {
+		t.Errorf("want live gauge in %q", out)
+	}
+}
+
+func TestTopBarIdleFitsAt80(t *testing.T) {
+	const name = "grp/a-very-long-project-name-that-cannot-fit-in-the-bar-at-all"
+	project := func(st ratelimit.Stats) string {
+		s, _ := newTestShell(t, st)
+		s.deps.Project = name
+		s.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
+		bar := ansi.Strip(s.topBar())
+		if w := ansi.StringWidth(bar); w > 80 {
+			t.Fatalf("bar %d wide: %q", w, bar)
+		}
+		return bar
+	}
+	idle := project(ratelimit.Stats{Limit: 2000, Remaining: 1873})
+	live := project(ratelimit.Stats{Observed: true, Limit: 2000, Remaining: 1873})
+	// shown is how much of the project name the bar keeps (the longest prefix).
+	shown := func(bar string) int {
+		for n := len(name); n > 0; n-- {
+			if strings.Contains(bar, name[:n]) {
+				return n
+			}
+		}
+		return 0
+	}
+	if shown(idle) == 0 || shown(idle) < shown(live) {
+		t.Errorf("idle keeps %d project bytes, live %d:\n%q\n%q", shown(idle), shown(live), idle, live)
+	}
+}

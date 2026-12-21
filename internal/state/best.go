@@ -4,13 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"sync"
 
 	"gitlab.com/codevita-solutions/glabby/internal/app"
 	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
+	"gitlab.com/codevita-solutions/glabby/internal/xdg"
 )
 
 const (
@@ -32,13 +32,9 @@ type Best struct {
 
 // DefaultBest returns the store backed by $XDG_STATE_HOME/<app>/play.json.
 func DefaultBest() (*Best, error) {
-	base := os.Getenv("XDG_STATE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, fmt.Errorf("resolve home dir: %w", err)
-		}
-		base = filepath.Join(home, ".local", "state")
+	base, err := xdg.StateHome()
+	if err != nil {
+		return nil, err
 	}
 	return NewBest(filepath.Join(base, app.Name, "play.json")), nil
 }

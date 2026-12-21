@@ -13,6 +13,7 @@ import (
 	"gitlab.com/codevita-solutions/glabby/internal/config"
 	"gitlab.com/codevita-solutions/glabby/internal/fsutil"
 	"gitlab.com/codevita-solutions/glabby/internal/textsafe"
+	"gitlab.com/codevita-solutions/glabby/internal/xdg"
 )
 
 // Source says where a token came from.
@@ -97,13 +98,9 @@ func (r Resolver) glabToken(host string, getenv func(string) string) string {
 		path = filepath.Join(dir, "config.yml")
 	}
 	if path == "" {
-		base := getenv("XDG_CONFIG_HOME")
-		if base == "" {
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return ""
-			}
-			base = filepath.Join(home, ".config")
+		base, err := xdg.Dir(getenv, "XDG_CONFIG_HOME", ".config")
+		if err != nil {
+			return ""
 		}
 		path = filepath.Join(base, "glab-cli", "config.yml")
 	}
