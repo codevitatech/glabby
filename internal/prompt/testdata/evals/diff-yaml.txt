@@ -1,0 +1,166 @@
+=== expanded variable form
+secret: %PW%
+keep: DB_PASSWORD:
+---
+ variables:
++  DB_PASSWORD:
++    value: "%PW%"
+
+=== expanded variable with a description first
+secret: %PW%
+keep: description: "Database password"
+---
++variables:
++  DB_PASSWORD:
++    description: "Database password"
++    value: %PW%
+
+=== expanded variable replaced in a diff
+secret: %PW%
+secret: %KEY16%
+keep: DEPLOY_TOKEN:
+---
+   DEPLOY_TOKEN:
+-    value: "%PW%"
++    value: "%KEY16%"
+
+=== expanded variable with options
+secret: %PW%
+keep: options:
+---
++  SERVICE_PASSWORD:
++    options:
++      - "first"
++    value: %PW%
+
+=== password taken from a secret reference
+keep: secretKeyRef:
+keep: name: shop-db
+keep: key: postgres-password
+---
++        - name: DB_PASSWORD
++          valueFrom:
++            secretKeyRef:
++              name: shop-db
++              key: postgres-password
+
+=== name and value pair
+secret: %PW%
+keep: name: DB_PASSWORD
+---
++        - name: DB_PASSWORD
++          value: "%PW%"
+
+=== value before name
+secret: %PW%
+keep: name: DB_PASSWORD
+---
++        - value: %PW%
++          name: DB_PASSWORD
+
+=== bare key names an environment
+keep: - key: env
+keep: key: $CI_COMMIT_REF_SLUG
+---
++cache:
++  key: $CI_COMMIT_REF_SLUG
++tags:
++  - key: env
++    value: staging
+
+=== real key under a bare key
+secret: %KEY16%
+keep: provider: payments
+---
++payments:
++  provider: payments
++  key: %KEY16%
+
+=== random letters under a bare key
+secret: %LETTERS16%
+keep: signing:
+---
++signing:
++  key: %LETTERS16%
+
+=== long job name
+keep: build:production-with-very-long-target-name-for-web
+---
++build:production-with-very-long-target-name-for-web:
++  stage: build
+
+=== image pinned by digest
+keep: image: registry.example.test:5000/acme/ci:1.2@sha256:%HEX_64%
+---
++  image: registry.example.test:5000/acme/ci:1.2@sha256:%HEX_64%
+
+=== password in a variable
+secret: %PW%
+keep: POSTGRES_DB: shop
+---
++  POSTGRES_DB: shop
++  POSTGRES_PASSWORD: %PW%
+
+=== password behind a yaml tag
+secret: %PW%
+keep: database:
+---
++database:
++  password: !!str %PW%
+
+=== short password under a bare key
+secret: %PW8%
+keep: mode: aead
+---
++encryption:
++  mode: aead
++  key: %PW8%
+
+=== short mixed value under a bare key
+secret: %PW11%
+keep: algorithm: hmac
+---
++webhook:
++  algorithm: hmac
++  key: %PW11%
+
+=== two expanded variables in a row
+secret: %PW%
+keep: LOG_LEVEL:
+keep: value: debug
+---
++variables:
++  DB_PASSWORD:
++    value: %PW%
++  LOG_LEVEL:
++    value: debug
+
+=== block scalar under an expanded value
+secret: %KEY16%
+secret: %PW%
+keep: description: "Two lines"
+keep: stage: deploy
+---
++variables:
++  SIGNING_KEY:
++    description: "Two lines"
++    value: |
++      %KEY16%
++      %PW%
++deploy:
++  stage: deploy
+
+=== password directly over a secret reference
+keep: secretKeyRef:
+keep: name: shop-db
+keep: key: database-password
+---
++      password:
++        secretKeyRef:
++          name: shop-db
++          key: database-password
+
+=== image pinned by a sha384 digest
+keep: image: registry.example.test/acme/ci:1.2@sha384:%HEX_96%
+---
++  image: registry.example.test/acme/ci:1.2@sha384:%HEX_96%

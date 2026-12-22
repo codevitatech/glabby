@@ -1,0 +1,92 @@
+{
+  "diff-config": {
+    "samples": 21,
+    "missed_secrets": [
+      "maven server with an attribute: %PW%"
+    ],
+    "masked_keeps": [
+      "sonar project keys: sonar.projectKey=acme-tools-shop-api-integration-tests"
+    ]
+  },
+  "diff-go": {
+    "samples": 16,
+    "missed_secrets": [],
+    "masked_keeps": [
+      "session file constants: sessionFileVersion = 1",
+      "session file constants: sessionLockWait = time.Second",
+      "session id passed through a struct: SessionID: in.SessionID",
+      "error text about a session: recorded no session: %s; %w",
+      "go sum checksum lines: github.com/acme/retryhttp v1.4.2 h1:jAgiXDdmCx8a4aCbSLOgJYdFE2R6RNmr57Ax4kBoACo="
+    ]
+  },
+  "diff-json": {
+    "samples": 12,
+    "missed_secrets": [],
+    "masked_keeps": [
+      "package versions with secret in the name: \"@secretlint/types\": \"^10.2.2\"",
+      "package versions with secret in the name: \"jsonwebtoken\": \"^9.0.0\"",
+      "auth package version: \"@azure/core-auth\": \"^1.10.0\"",
+      "lockfile integrity hash: \"integrity\": \"sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==\""
+    ]
+  },
+  "diff-shell": {
+    "samples": 12,
+    "missed_secrets": [
+      "combined curl flags: %PW%",
+      "netrc line written by a script: %PW%"
+    ],
+    "masked_keeps": [
+      "shell default expansion: \"${ADDITIONAL_CA_CERT_BUNDLE:-}\"",
+      "password copied from a variable: CI_REGISTRY_PASSWORD_CANONICAL",
+      "passphrase read from a file: $(cat ${GPG_PASSPHRASE_PATH})"
+    ]
+  },
+  "diff-yaml": {
+    "samples": 20,
+    "missed_secrets": [],
+    "masked_keeps": []
+  },
+  "trace-deploy": {
+    "samples": 21,
+    "missed_secrets": [],
+    "masked_keeps": [
+      "git fetch of a ref: * [new ref]             %HEX_40% -> refs/pipelines/1234567"
+    ]
+  },
+  "trace-docker": {
+    "samples": 16,
+    "missed_secrets": [],
+    "masked_keeps": []
+  },
+  "trace-go": {
+    "samples": 17,
+    "missed_secrets": [],
+    "masked_keeps": [
+      "module download checksums: h1:XlAQqw1aJCeMT8Qs6aDChhaYYCaAiaoGCsTUi7sZQD0=",
+      "json body quoted before a colon: invalid character"
+    ]
+  },
+  "trace-java": {
+    "samples": 10,
+    "missed_secrets": [],
+    "masked_keeps": []
+  },
+  "trace-node": {
+    "samples": 11,
+    "missed_secrets": [],
+    "masked_keeps": [
+      "apt installs packages with secret in the name: Selecting previously unselected package libsecret-1-0:amd64.",
+      "apt installs packages with secret in the name: Unpacking libsecret-1-0:amd64",
+      "variable references on the command line: $TEST_GITLAB_TOKEN"
+    ]
+  },
+  "trace-python": {
+    "samples": 10,
+    "missed_secrets": [],
+    "masked_keeps": [
+      "cache key with a hash: 0_poetry_",
+      "environment variable set in code output: KeyError: 'PAYMENT_REGION'",
+      "vulnerability table mentions authorization: libcurl wrongly pass on the `Authorization:` header"
+    ]
+  }
+}

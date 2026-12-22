@@ -1,6 +1,9 @@
 package prompt
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // maxCallLookAhead bounds how far a call is searched for its closing parenthesis.
 const maxCallLookAhead = 256
@@ -234,4 +237,92 @@ func nameWords(name string) []string {
 	}
 	flush(len(name))
 	return words
+}
+
+// nameRule says which names count as credentials. short adds the names that
+// hold "pwd" or "pw" (#286), which only the run of shortNameSpans uses: what
+// the passes hide without them stays as it is.
+type nameRule bool
+
+// sensitive is isSensitiveName under the rule.
+func (short nameRule) sensitive(name string) bool {
+	return isSensitiveName(name) || bool(short) && isShortName(name)
+}
+
+// isShortName reports whether "pwd" or "pw" is a whole word of the name (Pwd,
+// db_pwd, PW, PWD, OLDPWD).
+func isShortName(name string) bool {
+	name = name[strings.LastIndexByte(name, '.')+1:]
+	if name == "OLDPWD" {
+		return true
+	}
+	for _, word := range nameWords(name) {
+		word = strings.TrimRight(strings.ToUpper(word), "0123456789")
+		if word = strings.TrimSuffix(word, "S"); word == "PW" || word == "PWD" {
+			return true
+		}
+	}
+	return false
+}
+
+// shortNameSpans returns what the passes hide of s when short names count too.
+// The passes run again with them, so that pairs, blocks and tags know them, and
+// the result can only add to what is hidden.
+func shortNameSpans(s string) []span {
+	if !hasShortWord(s) {
+		return nil
+	}
+	s = strings.ReplaceAll(s, sentinel, " ")
+	out, _, t := runPasses(s, sentinel, true, true, nil)
+	found := t.sources(out)
+	return slices.DeleteFunc(found, func(v span) bool { return isDirectory(s, v) })
+}
+
+func hasShortWord(s string) bool {
+	for i := 0; i+1 < len(s); i++ {
+		if s[i]|0x20 == 'p' && s[i+1]|0x20 == 'w' {
+			return true
+		}
+	}
+	return false
+}
+
+// maxKeyPrefix bounds the look back from a value to its key.
+const maxKeyPrefix = 32
+
+// isWorkingDirectory reports whether name is that of the working directory and
+// value a path: /x, C:\x, ~x or $x.
+func isWorkingDirectory(name, value string) bool {
+	if name != "PWD" && name != "OLDPWD" && name != "pwd" {
+		return false
+	}
+	value = strings.TrimLeft(value, "\\\"'")
+	if len(value) > 2 && value[1] == ':' && (value[2] == '\\' || value[2] == '/') {
+		return true
+	}
+	return value != "" && strings.IndexByte("/~$", value[0]) >= 0
+}
+
+// isDirectory reports whether the value at v stands under the name of the
+// working directory, outside a connection string, whose parts ";" separates.
+func isDirectory(s string, v span) bool {
+	before := strings.TrimRight(s[max(0, v.start-maxKeyPrefix):v.start], " \t:=\"'\\")
+	n := len(before)
+	for n > 0 && (isIdentifierByte(before[n-1]) || before[n-1] == '.') {
+		n--
+	}
+	lead := strings.TrimRight(before[:n], " \t\"'\\")
+	after := strings.TrimLeft(s[v.end:min(len(s), v.end+maxKeyPrefix)], "\"'\\")
+	value := s[v.start:v.end]
+	if (strings.HasSuffix(lead, ";") || strings.HasPrefix(after, ";")) && !isUpperReference(value) {
+		return false
+	}
+	return isWorkingDirectory(before[n:], value)
+}
+
+// isUpperReference reports whether v is $NAME in upper case, which holds no
+// value of its own.
+func isUpperReference(v string) bool {
+	name, ok := strings.CutPrefix(strings.Trim(v, "\\\"'"), "$")
+	return ok && name != "" && strings.Trim(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZ_") == ""
 }

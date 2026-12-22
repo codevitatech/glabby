@@ -1,0 +1,81 @@
+=== jest failure with a long suite path
+keep: src/features/checkout/__tests__/paymentAuthorization.integration.test.ts
+keep: Expected: "authorized"
+---
+ FAIL  src/features/checkout/__tests__/paymentAuthorization.integration.test.ts
+  ● PaymentAuthorization › retries once when the gateway times out
+
+    Expected: "authorized"
+    Received: "pending"
+
+=== apt installs packages with secret in the name
+keep: Selecting previously unselected package libsecret-1-0:amd64.
+keep: Unpacking libsecret-1-0:amd64
+---
+Selecting previously unselected package libsecret-1-0:amd64.
+Unpacking libsecret-1-0:amd64 (0.20.5-3) ...
+Setting up libsecret-1-0:amd64 (0.20.5-3) ...
+
+=== npm deprecation warning
+keep: @secretlint/secretlint-rule-preset-recommend@10.2.2
+keep: Built into secretlint v14 and later
+---
+npm warn deprecated @secretlint/secretlint-rule-preset-recommend@10.2.2: Built into secretlint v14 and later. Remove this package.
+
+=== variable references on the command line
+keep: $TEST_GITLAB_TOKEN
+keep: npm run test:e2e
+---
+$ GITLAB_URL=https://gitlab.example.test GITLAB_WORKFLOW_TOKEN=$TEST_GITLAB_TOKEN xvfb-run -a npm run test:e2e
+
+=== npmrc auth token written by the job
+secret: %KEY16%
+keep: //registry.example.test/api/npm/
+---
+$ cat .npmrc
+//registry.example.test/api/npm/:_authToken=%KEY16%
+
+=== token exported for npm publish
+secret: %B64_48%
+keep: npm publish --access public
+---
+$ export NPM_TOKEN=%B64_48%
+$ npm publish --access public
+
+=== registry error with credentials in the URL
+secret: %PW%
+keep: E401
+---
+npm error code E401
+npm error 401 Unauthorized - GET https://deploy:%PW%@registry.example.test/api/npm/left-pad
+
+=== stack trace with file URLs
+keep: node_modules/execa/lib/arguments/encoding-option.js:20:34
+keep: ERR_INVALID_ARG_TYPE
+---
+TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string
+    at file:///builds/acme/shop-web/node_modules/execa/lib/arguments/encoding-option.js:20:34
+
+=== authorization header in a request dump
+secret: %JWT%
+keep: POST https://api.example.test/v1/orders
+---
+> POST https://api.example.test/v1/orders
+> Authorization: Bearer %JWT%
+> Content-Type: application/json
+
+=== environment dump from a failing script
+secret: %PW%
+secret: %GLPAT%
+keep: NODE_ENV=production
+---
+NODE_ENV=production
+SESSION_SECRET=%PW%
+RELEASE_BOT_TOKEN=%GLPAT%
+
+=== eslint errors
+keep: react-hooks/exhaustive-deps
+keep: src/components/OrderHistoryTable.tsx
+---
+/builds/acme/shop-web/src/components/OrderHistoryTable.tsx
+  42:6  error  React Hook useEffect has a missing dependency: 'orderId'  react-hooks/exhaustive-deps

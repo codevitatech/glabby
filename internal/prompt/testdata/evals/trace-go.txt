@@ -1,0 +1,126 @@
+=== failing test with a long name
+keep: --- FAIL: TestRelativeXDGStateHomeIsIgnoredWithoutHome (0.00s)
+keep: recent_test.go:41
+---
+=== RUN   TestRelativeXDGStateHomeIsIgnoredWithoutHome
+    recent_test.go:41: got "state/recent.json", want ""
+--- FAIL: TestRelativeXDGStateHomeIsIgnoredWithoutHome (0.00s)
+FAIL
+
+=== gotestsum PASS and SKIP lines
+keep: TestUpdateResolvesDotDotThroughASymlinkedDir
+keep: TestStartUpTakesCredentialsOutOfTheEnvironment
+---
+PASS cmd/acme.TestStartUpTakesCredentialsOutOfTheEnvironment (0.00s)
+SKIP internal/config.TestUpdateResolvesDotDotThroughASymlinkedDir (0.00s)
+
+=== subtest names with dots and slashes
+keep: TestResolverEnvHostScope/unset_GITLAB_HOST_matches_normalized_GitLab.com
+keep: TestParseRefusesPermissiveFlags/dangerously_skip
+---
+PASS internal/auth.TestResolverEnvHostScope/unset_GITLAB_HOST_matches_normalized_GitLab.com (0.00s)
+PASS internal/aihandoff.TestParseRefusesPermissiveFlags/dangerously_skip (0.00s)
+
+=== panic with a goroutine dump
+keep: example.test/acme/shop-api/internal/checkout.(*PaymentProcessorService).Authorize
+keep: /builds/acme/shop-api/internal/checkout/processor.go:88
+keep: invalid memory address or nil pointer dereference
+---
+panic: runtime error: invalid memory address or nil pointer dereference
+
+goroutine 42 [running]:
+example.test/acme/shop-api/internal/checkout.(*PaymentProcessorService).Authorize(0x0, {0x1234, 0xc000123000})
+	/builds/acme/shop-api/internal/checkout/processor.go:88 +0x1a4
+
+=== token printed by a debug line
+secret: %GLPAT%
+keep: GET /api/v4/user
+---
+=== RUN   TestClientSendsToken
+    client_test.go:30: GET /api/v4/user with %GLPAT%
+--- FAIL: TestClientSendsToken (0.01s)
+
+=== database URL in a failed migration
+secret: %PW%
+keep: db.example.test:5432/shop
+keep: connection refused
+---
+$ go run ./cmd/migrate
+connect postgres://shop:%PW%@db.example.test:5432/shop?sslmode=disable: connection refused
+exit status 1
+
+=== test output echoes the environment
+secret: %JWT%
+keep: TestWebhookSignature
+---
+    webhook_test.go:19: env CI_JOB_JWT=%JWT%
+--- FAIL: TestWebhookSignature (0.00s)
+
+=== race detector report
+keep: example.test/acme/shop-api/internal/cache.(*InventorySnapshotCache).Refresh()
+keep: WARNING: DATA RACE
+---
+WARNING: DATA RACE
+Write at 0x00c0001a2000 by goroutine 8:
+  example.test/acme/shop-api/internal/cache.(*InventorySnapshotCache).Refresh()
+      /builds/acme/shop-api/internal/cache/snapshot.go:57 +0x44
+
+=== module download checksums
+keep: github.com/acme/retryhttp@v1.4.2
+keep: h1:XlAQqw1aJCeMT8Qs6aDChhaYYCaAiaoGCsTUi7sZQD0=
+---
+verifying github.com/acme/retryhttp@v1.4.2: checksum mismatch
+	downloaded: h1:XlAQqw1aJCeMT8Qs6aDChhaYYCaAiaoGCsTUi7sZQD0=
+SECURITY ERROR
+
+=== coverage of long package paths
+keep: example.test/acme/shop-api/internal/ui/components/checkoutsummary
+keep: coverage: 81.4% of statements
+---
+ok  	example.test/acme/shop-api/internal/ui/components/checkoutsummary	0.412s	coverage: 81.4% of statements
+
+=== bare base64 value in log prose
+secret: %B64_48%
+keep: upload signature expired
+---
+upload signature expired for %B64_48% after 15m
+
+=== base32 value in log prose
+secret: %B32_48%
+keep: one-time password seed
+---
+could not verify one-time password seed %B32_48%
+
+=== lower case value with digits in log prose
+secret: %LOW_48%
+keep: webhook rejected
+---
+webhook rejected: unknown value %LOW_48% from 2 deliveries
+
+=== bare hex value without a digest prefix
+secret: %HEX_64%
+keep: signature mismatch
+---
+signature mismatch, computed with %HEX_64%
+
+=== values in square brackets
+secret: abc123
+secret: hunter
+keep: retrying request
+keep: basic login failed
+---
+retrying request [token:abc123]
+basic login failed [password:hunter]
+
+=== bare random letters in a test failure
+secret: %LETTERS48%
+keep: session_test.go:41
+---
+    session_test.go:41: unexpected session %LETTERS48% in the store
+
+=== json body quoted before a colon
+secret: %PW%
+keep: invalid character
+keep: "user":"deploy"
+---
+    client_test.go:41: parse '{"user":"deploy","password":"%PW%"}': invalid character

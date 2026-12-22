@@ -1,0 +1,65 @@
+=== shell default expansion
+keep: "${ADDITIONAL_CA_CERT_BUNDLE:-}"
+---
++export ADDITIONAL_CA_CERT_BUNDLE="${ADDITIONAL_CA_CERT_BUNDLE:-}"
+
+=== password copied from a variable
+keep: CI_REGISTRY_PASSWORD_CANONICAL
+---
++export CI_REGISTRY_PASSWORD=$CI_REGISTRY_PASSWORD_CANONICAL
+
+=== passphrase read from a file
+keep: $(cat ${GPG_PASSPHRASE_PATH})
+---
++export GPG_PASSPHRASE=$(cat ${GPG_PASSPHRASE_PATH})
+
+=== login reading standard input
+keep: docker login -u "$CI_REGISTRY_USER" --password-stdin
+---
++echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+=== curl with a header from a variable
+keep: https://gitlab.example.test/api/v4/projects
+---
++curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" https://gitlab.example.test/api/v4/projects
+
+=== curl with basic auth
+secret: %PW%
+keep: https://api.example.test/health
+---
++curl -u admin:%PW% https://api.example.test/health
+
+=== combined curl flags
+secret: %PW%
+keep: https://api.example.test/status
+---
++curl -sSfu admin:%PW% https://api.example.test/status
+
+=== export of a token
+secret: %GLPAT%
+keep: set -euo pipefail
+---
++set -euo pipefail
++export RELEASE_TOKEN=%GLPAT%
+
+=== token flag of a cli
+secret: %KEY16%
+keep: acme-cli login
+---
++acme-cli login --token %KEY16%
+
+=== netrc line written by a script
+secret: %PW%
+keep: ~/.netrc
+---
++echo "machine gitlab.example.test login ci password %PW%" > ~/.netrc
+
+=== digest pinned in a script
+keep: IMAGE=acme/scanner:2.1@sha256:%HEX_64%
+---
++IMAGE=acme/scanner:2.1@sha256:%HEX_64%
+
+=== docker user flag
+keep: docker run -u 1000:1000
+---
++docker run -u 1000:1000 -v "$PWD:/src" acme/build

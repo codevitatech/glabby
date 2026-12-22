@@ -214,6 +214,7 @@ func FuzzRedactCIVariables(f *testing.F) {
 		f.Add(uint8(i), "x7Kq9", uint8(0))
 	}
 	f.Fuzz(func(t *testing.T, which uint8, value string, form uint8) {
+		assertExtraOnlyAdds(t, value)
 		value, ok := plainSecretValue(value)
 		if !ok {
 			return

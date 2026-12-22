@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-22
+
+### Fixed
+
+- Prompts (preview, clipboard, AI handoff) keep what the model needs readable: long test, class, job and flag names, the short or wordy value of a bare `key:`, Go code such as `keyStart := start + 1`, `sha256:` digests and `name:tag@sha256:` image references are no longer masked.
+- Prompts mask secrets given on a command line: `--password x` and the like, `-p` after `docker login` (and podman, buildah, skopeo, `helm registry`) or `sshpass`, `mysql -px`, what `echo` or `printf` pipes into `--password-stdin`, npm `_authToken`, `--from-literal=password=x`, `Pwd=` and AWS access key ids.
+- Prompts mask secrets in JSON written inside a JSON string (`\"password\": \"x\"`) or inside a quoted error message, in GitLab's expanded variable form (`value:` on a deeper line under `DB_PASSWORD:`), in one-line fields such as a failure reason, in Markdown code spans, after Markdown names (`**Password:** x`), in the table cell next to `password` (unless it holds only plain words), in the strings of a JSON list under a sensitive key, behind a YAML tag and in a `value` written before its `name`.
+- A relative `XDG_DOWNLOAD_DIR` is ignored and downloads go to `~/Downloads`, instead of an error about a `download_dir` you never set.
+
 ## [1.2.2] - 2026-12-21
 
 ### Fixed

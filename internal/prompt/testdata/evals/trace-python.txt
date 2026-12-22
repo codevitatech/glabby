@@ -1,0 +1,60 @@
+=== pytest failure with a long node id
+keep: tests/integration/test_payment_gateway.py::TestRefunds::test_partial_refund_keeps_order_open
+keep: AssertionError
+---
+FAILED tests/integration/test_payment_gateway.py::TestRefunds::test_partial_refund_keeps_order_open - AssertionError: assert 'closed' == 'open'
+
+=== long test function name in a header
+keep: test_that_expired_reservations_are_released_before_checkout
+---
+_________________ test_that_expired_reservations_are_released_before_checkout _________________
+
+=== site-packages traceback
+keep: .venv/lib/python3.12/site-packages/google/auth/transport/grpc.py:43: FutureWarning
+---
+/builds/acme/shop-api/.venv/lib/python3.12/site-packages/google/auth/transport/grpc.py:43: FutureWarning: grpc 1.0 is deprecated
+
+=== settings repr in an assertion
+secret: %PW%
+keep: host='db.example.test'
+---
+E       assert Settings(host='db.example.test', password='%PW%') == Settings(host='localhost')
+
+=== pip index with credentials
+secret: %PW%
+keep: pypi.example.test/simple
+keep: acme-billing==2.4.1
+---
+$ pip install --index-url https://ci:%PW%@pypi.example.test/simple acme-billing==2.4.1
+
+=== cache key with a hash
+keep: 0_poetry_
+keep: due to policy
+---
+Not uploading cache 0_poetry_-%HEX_40%-1-non_protected due to policy
+
+=== twine upload password flag
+secret: %PW%
+keep: twine upload
+---
+$ twine upload -u __token__ --password %PW% dist/*
+
+=== environment variable set in code output
+secret: %KEY16%
+keep: KeyError: 'PAYMENT_REGION'
+---
+>>> os.environ["PAYMENT_API_KEY"] = "%KEY16%"
+>>> os.environ["PAYMENT_REGION"]
+KeyError: 'PAYMENT_REGION'
+
+=== aws credentials in a boto error
+secret: %AWSKEY%
+keep: InvalidAccessKeyId
+---
+botocore.exceptions.ClientError: An error occurred (InvalidAccessKeyId): the key %AWSKEY% does not exist in our records.
+
+=== vulnerability table mentions authorization
+keep: libcurl wrongly pass on the `Authorization:` header
+keep: CVE-2026-1234
+---
+| CVE-2026-1234 | libcurl | medium | libcurl wrongly pass on the `Authorization:` header to other hosts |

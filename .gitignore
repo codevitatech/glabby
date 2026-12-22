@@ -1,3 +1,18 @@
 bin/
 dist/
 coverage.*
+# Secret files. scripts/check-secrets.sh fails when one is tracked anyway.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+.netrc
+*.tfstate*
+kubeconfig*

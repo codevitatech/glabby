@@ -1,0 +1,156 @@
+=== spring datasource password
+secret: %PW%
+keep: spring.datasource.url=jdbc:postgresql://db.example.test/shop
+---
++spring.datasource.url=jdbc:postgresql://db.example.test/shop
++spring.datasource.password=%PW%
+
+=== spring session timeout
+keep: spring.session.timeout=30m
+---
++spring.session.timeout=30m
+
+=== env file for local use
+secret: %PW%
+secret: %AWSKEY%
+secret: %AWSSECRET%
+keep: LOG_LEVEL=debug
+---
++LOG_LEVEL=debug
++REDIS_URL=redis://:%PW%@cache.example.test:6379/0
++AWS_ACCESS_KEY_ID=%AWSKEY%
++AWS_SECRET_ACCESS_KEY=%AWSSECRET%
+
+=== access key id on its own
+secret: %AWSKEY%
+keep: profile = deploy
+---
++profile = deploy
++id = %AWSKEY%
+
+=== ado style connection string
+secret: %PW%
+keep: Server=db.example.test
+---
++Server=db.example.test;User Id=shop;Pwd=%PW%;
+
+=== dockerfile with a pinned base
+keep: FROM golang:1.27.5@sha256:%HEX_64%
+keep: AS build
+---
++FROM golang:1.27.5@sha256:%HEX_64% AS build
+
+=== dockerfile env secret
+secret: %PW%
+keep: ENV APP_ENV production
+---
++ENV APP_ENV production
++ENV DB_PASS %PW%
+
+=== maven server with an attribute
+secret: %PW%
+keep: <id>releases</id>
+---
++<id>releases</id>
++<password type="plain">%PW%</password>
+
+=== dotnet app settings
+secret: %KEY16%
+keep: key="Timeout" value="30"
+---
++<add key="Timeout" value="30" />
++<add key="ApiKey" value="%KEY16%" />
+
+=== private key in a config map
+secret: %RSA_BODY1%
+secret: %RSA_BODY2%
+keep: tls.crt: placeholder
+---
++  tls.crt: placeholder
++  tls.key: |
++    %RSA_BEGIN%
++    %RSA_BODY1%
++    %RSA_BODY2%
++    %RSA_END%
+
+=== sonar project keys
+keep: sonar.projectKey=acme-tools-shop-api-integration-tests
+keep: sonar.sources=.
+---
++sonar.projectKey=acme-tools-shop-api-integration-tests
++sonar.sources=.
+
+=== key assignments in an env file
+secret: %PW8%
+secret: %PW11%
+keep: APP_NAME=shop-api
+---
++APP_NAME=shop-api
++KEY=%PW8%
++KEY1=%PW11%
+
+=== makefile variable
+secret: s3cr3tPass
+keep: docker compose up -d
+---
++DB_PASSWORD := s3cr3tPass
++up:
++	docker compose up -d
+
+=== image pinned by a sha512 digest
+keep: FROM eclipse-temurin:21@sha512:%HEX_128%
+---
++FROM eclipse-temurin:21@sha512:%HEX_128%
+
+=== short password names
+secret: %PW%
+secret: %KEY16%
+keep: DB_HOST: db.example.test
+---
+@@ -1,2 +1,4 @@
+ DB_HOST: db.example.test
++DB_PWD: %PW%
++PW=%KEY16%
+
+=== key in a markdown code span
+secret: %PW%
+keep: before the first deploy
+---
++Run `export DB_PASSWORD=%PW%` before the first deploy.
+
+=== env instruction inside quotes
+secret: %PW%
+keep: RUN printf
+---
++RUN printf '%s' "ENV DB_PASS %PW%" >> Dockerfile.ci
+
+=== password after a bold name
+secret: %PW%
+keep: **Key:** main
+---
++**Password:** %PW%
++**Key:** main
+
+=== api key after an underlined name
+secret: %KEY16%
+keep: **Tokens used:** 5
+---
++- __API key__: `%KEY16%`
++**Tokens used:** 5
+
+=== password inside bold text
+secret: %PW%
+keep: Set the **Token** in the settings.
+---
++*password: %PW%*
++Set the **Token** in the settings.
+
+=== password in a table row
+secret: %PW11%
+keep: | Setting | Value |
+keep: | token | string | yes |
+---
++| Setting | Value |
++|---------|-------|
++| **DB password** | `%PW11%` |
++| token | string | yes |

@@ -1,0 +1,65 @@
+=== spring missing bean
+keep: NoSuchBeanDefinitionExceptionInApplicationContextConfiguration
+keep: PaymentGatewayClient
+---
+Caused by: NoSuchBeanDefinitionExceptionInApplicationContextConfiguration: No qualifying bean of type 'PaymentGatewayClient'
+
+=== fully qualified class in a stack trace
+keep: org.springframework.beans.factory.UnsatisfiedDependencyException
+keep: com.acme.shop.checkout.OrderReconciliationScheduledTaskConfiguration
+---
+org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean
+	at com.acme.shop.checkout.OrderReconciliationScheduledTaskConfiguration.reconcile(Unknown Source)
+
+=== surefire failing test name
+keep: shouldRejectExpiredCardWhenGatewayIsUnavailable
+keep: expected: <DECLINED> but was: <PENDING>
+---
+[ERROR]   PaymentServiceTest.shouldRejectExpiredCardWhenGatewayIsUnavailable:57 expected: <DECLINED> but was: <PENDING>
+
+=== gradle task and report path
+keep: :checkout-service:integrationTest
+keep: build/reports/tests/integrationTest/index.html
+---
+> Task :checkout-service:integrationTest FAILED
+There were failing tests. See the report at: file:///builds/acme/shop/checkout-service/build/reports/tests/integrationTest/index.html
+
+=== maven deploy with a password property
+secret: %PW%
+keep: mvn -B deploy
+---
+$ mvn -B deploy -Dnexus.username=ci -Dnexus.password=%PW%
+
+=== jdbc url with password parameter
+secret: %PW%
+keep: jdbc:postgresql://db.example.test:5432/shop
+---
+HikariPool-1 - jdbcUrl=jdbc:postgresql://db.example.test:5432/shop?user=shop&password=%PW%
+
+=== system property set in a log
+secret: %PW%
+keep: System.setProperty
+---
+DEBUG System.setProperty("db.password", "%PW%") applied
+
+=== settings xml printed
+secret: %PW%
+keep: <username>deploy</username>
+---
+<server>
+  <username>deploy</username>
+  <password>%PW%</password>
+</server>
+
+=== jar download with a digest
+keep: acme-checkout-service-integration-fixtures-3.2.0.jar
+keep: sha256:%HEX_64%
+---
+Downloaded acme-checkout-service-integration-fixtures-3.2.0.jar
+Verified checksum sha256:%HEX_64%
+
+=== dotted key in an error sentence
+secret: %PW%
+keep: Invalid value for property
+---
+Invalid value for property spring.datasource.password: %PW%

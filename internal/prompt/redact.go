@@ -26,21 +26,8 @@ func Redact(s string) (string, int) {
 	return redactWith(s, maskToken)
 }
 
-func redactWith(s, marker string) (string, int) {
-	total := 0
-	s, total = redactPrivateKeys(s, total, marker)
-	s, total = replaceMatches(headerPattern, s, total, marker)
-	s, total = redactSensitiveVariables(s, total, marker)
-	for _, pattern := range []*regexp.Regexp{
-		gitLabTokenPattern,
-		privateKeyPattern,
-	} {
-		s, total = replaceMatches(pattern, s, total, marker)
-	}
-	s, total = redactURLUserinfo(s, total, marker)
-	s, total = redactBasicAuthFlags(s, total, marker)
-	s, total = replaceURLCredentials(s, total, marker)
-
+// redactEncodedRuns masks every other run of 40 or more token characters.
+func redactEncodedRuns(s string, total int, marker string, t *tracker) (string, int) {
 	matches := encodedRunPattern.FindAllStringIndex(s, -1)
 	if len(matches) == 0 {
 		return s, total
@@ -50,11 +37,12 @@ func redactWith(s, marker string) (string, int) {
 	for _, match := range matches {
 		start, end := match[0], match[1]
 		value := s[start:end]
-		if isCommitSHA(s, start, value) || isPathLike(value) {
+		if isCommitSHA(s, start, value) || isPathLike(value) || isReadableRun(s, start, value) {
 			continue
 		}
 		out.WriteString(s[last:start])
 		out.WriteString(marker)
+		t.replaced(start, end, len(marker))
 		last = end
 		total++
 	}
@@ -258,7 +246,7 @@ func isIdentifierByte(b byte) bool {
 	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_' || b == '-'
 }
 
-func replaceMatches(pattern *regexp.Regexp, s string, total int, marker string) (string, int) {
+func replaceMatches(pattern *regexp.Regexp, s string, total int, marker string, t *tracker) (string, int) {
 	matches := pattern.FindAllStringIndex(s, -1)
 	if len(matches) == 0 {
 		return s, total
@@ -268,6 +256,7 @@ func replaceMatches(pattern *regexp.Regexp, s string, total int, marker string) 
 	for _, match := range matches {
 		out.WriteString(s[last:match[0]])
 		out.WriteString(marker)
+		t.replaced(match[0], match[1], len(marker))
 		last = match[1]
 		total++
 	}
@@ -275,7 +264,7 @@ func replaceMatches(pattern *regexp.Regexp, s string, total int, marker string) 
 	return out.String(), total
 }
 
-func replaceURLCredentials(s string, total int, marker string) (string, int) {
+func replaceURLCredentials(s string, total int, marker string, t *tracker) (string, int) {
 	matches := urlCredential.FindAllStringSubmatchIndex(s, -1)
 	if len(matches) == 0 {
 		return s, total
@@ -286,12 +275,20 @@ func replaceURLCredentials(s string, total int, marker string) (string, int) {
 		if isMaskedPassword(s[match[0]:match[4]], marker) {
 			continue // already masked: the text stays as it is
 		}
+		if isImageReference(s[match[0]:match[4]], s[match[4]:match[5]]) {
+			continue
+		}
 		out.WriteString(s[last:match[0]])
 		if match[2] >= 0 {
 			out.WriteString(s[match[2]:match[3]])
 		}
 		out.WriteString(marker)
 		out.WriteString(s[match[4]:match[5]])
+		from := match[0]
+		if match[2] >= 0 {
+			from = match[3]
+		}
+		t.replaced(from, match[4], len(marker))
 		last = match[1]
 		total++
 	}
@@ -397,12 +394,6 @@ func cleanAndRedactLines(s string) ([]string, []int) {
 		}
 	}
 	return lines, counts
-}
-
-func cleanAndRedactInline(s string) (string, int) {
-	s = Clean(s)
-	s = strings.NewReplacer("\n", " ", "\r", " ").Replace(s)
-	return redactCounted(s)
 }
 
 func cleanSHA(s string) (string, int) {

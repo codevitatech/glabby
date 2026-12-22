@@ -26,9 +26,10 @@ var errRelative = errors.New("download_dir must be an absolute path or start wit
 
 var extRe = regexp.MustCompile(`(\.[A-Za-z0-9]{1,8}){1,2}$`)
 
-// DefaultDir is XDG_DOWNLOAD_DIR, else home/Downloads, "" when neither is known.
+// DefaultDir is XDG_DOWNLOAD_DIR when it is an absolute path, else
+// home/Downloads, "" when neither is known.
 func DefaultDir(getenv func(string) string, home string) string {
-	if d := getenv("XDG_DOWNLOAD_DIR"); d != "" {
+	if d := getenv("XDG_DOWNLOAD_DIR"); filepath.IsAbs(d) {
 		return d
 	}
 	if home == "" {

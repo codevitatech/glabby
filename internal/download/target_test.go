@@ -137,8 +137,9 @@ func TestTargetExpandsHome(t *testing.T) {
 }
 
 func TestDefaultDir(t *testing.T) {
-	env := map[string]string{"XDG_DOWNLOAD_DIR": "/x/dl"}
-	if got := DefaultDir(func(k string) string { return env[k] }, "/home/u"); got != "/x/dl" {
+	abs := filepath.Join(t.TempDir(), "dl")
+	env := map[string]string{"XDG_DOWNLOAD_DIR": abs}
+	if got := DefaultDir(func(k string) string { return env[k] }, "/home/u"); got != abs {
 		t.Fatal(got)
 	}
 	if got := DefaultDir(func(string) string { return "" }, "/home/u"); got != filepath.Join("/home/u", "Downloads") {
@@ -226,4 +227,27 @@ func areq(project, job string, id int, a model.Artifact) Request {
 func withOpen(r Request, open func(context.Context, int64) (io.ReadCloser, int64, error)) Request {
 	r.Open = open
 	return r
+}
+
+// XDG_DOWNLOAD_DIR is the user's setting, not a glabby key: a relative value is
+// skipped like an unset one, not reported as a bad download_dir (#265).
+func TestDefaultDirIgnoresRelativeXDG(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "u")
+	abs := filepath.Join(t.TempDir(), "dl")
+	tests := []struct{ name, xdg, home, want string }{
+		{"unset", "", home, filepath.Join(home, "Downloads")},
+		{"bare", "dl", home, filepath.Join(home, "Downloads")},
+		{"dot", "./dl", home, filepath.Join(home, "Downloads")},
+		{"tilde", "~/dl", home, filepath.Join(home, "Downloads")},
+		{"absolute", abs, home, abs},
+		{"no home", "dl", "", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			getenv := func(string) string { return tc.xdg }
+			if got := DefaultDir(getenv, tc.home); got != tc.want {
+				t.Fatalf("DefaultDir(%q, %q) = %q, want %q", tc.xdg, tc.home, got, tc.want)
+			}
+		})
+	}
 }

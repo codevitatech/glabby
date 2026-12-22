@@ -19,7 +19,7 @@ var (
 // the matching END line. A block that is cut off (a truncated diff or log, a
 // missing END) is masked through its last body line: base64 lines, armor
 // headers ("Comment: x") and blank lines, each with an optional diff prefix.
-func redactPrivateKeys(s string, total int, marker string) (string, int) {
+func redactPrivateKeys(s string, total int, marker string, t *tracker) (string, int) {
 	headers := privateKeyBegin.FindAllStringIndex(s, -1)
 	if len(headers) == 0 {
 		return s, total
@@ -33,6 +33,7 @@ func redactPrivateKeys(s string, total int, marker string) (string, int) {
 		end := privateKeyBlockEnd(s, h[1])
 		out.WriteString(s[last:h[0]])
 		out.WriteString(marker)
+		t.replaced(h[0], end, len(marker))
 		last = end
 		total++
 	}
@@ -163,7 +164,7 @@ func (c *searchCache) next(s string, from int) int {
 // the end of the userinfo is the last "@" of the authority, else the first "@"
 // of the same token when the text before it is "user:password" and not
 // "host:port".
-func redactURLUserinfo(s string, total int, marker string) (string, int) {
+func redactURLUserinfo(s string, total int, marker string, t *tracker) (string, int) {
 	if !strings.Contains(s, "://") {
 		return s, total
 	}
@@ -187,6 +188,7 @@ func redactURLUserinfo(s string, total int, marker string) (string, int) {
 		}
 		out.WriteString(s[last:start])
 		out.WriteString(marker)
+		t.replaced(start, atPos+1, len(marker))
 		last = atPos + 1 // the marker stands for "user:password@", as before
 		total++
 		p = last
@@ -278,7 +280,7 @@ func isPort(v string) bool {
 // redactBasicAuthFlags masks the password of "-u USER:PASS" and
 // "--user USER:PASS" on the lines of an HTTP command (curl, wget, httpie), and
 // on the continuation lines of one. Elsewhere "-u 1000:1000" is a docker user.
-func redactBasicAuthFlags(s string, total int, marker string) (string, int) {
+func redactBasicAuthFlags(s string, total int, marker string, t *tracker) (string, int) {
 	if !strings.Contains(s, "-u") && !strings.Contains(s, "--user") {
 		return s, total
 	}
@@ -293,6 +295,7 @@ func redactBasicAuthFlags(s string, total int, marker string) (string, int) {
 			for _, v := range flagPasswords(line) {
 				out.WriteString(s[last : pos+v[0]])
 				out.WriteString(marker)
+				t.replaced(pos+v[0], pos+v[1], len(marker))
 				last = pos + v[1]
 				total++
 			}

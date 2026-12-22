@@ -55,7 +55,7 @@ glabby, gün boyu açık tuttuğunuz GitLab sayfalarını tek bir terminalde top
 Sisteminize uygun arşivi indirin (linux, darwin, windows; amd64, arm64), `checksums.txt` ile karşılaştırın ve `glabby` ikilisini `PATH` içinde bir yere koyun. v1.1.0 ve sonrasında aşağıdaki bağlantılar indirmeyi sayar (adres ya da başka bir veri saklanmaz, bkz. [PRIVACY.md](PRIVACY.md)) ve dosyaya GitLab'a yönlendirir:
 
 ```bash
-VERSION=1.2.2   # istediğiniz sürüm, başında v olmadan
+VERSION=1.2.3   # istediğiniz sürüm, başında v olmadan
 BASE=https://codevita.solutions/glabby/dl/$VERSION
 curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
 curl -LO "$BASE/checksums.txt"
@@ -456,6 +456,7 @@ export PATH=/usr/local/go/bin:$HOME/go/bin:$PATH   # Go yolunuza göre uyarlayı
 make build
 make test      # go test -race ./...
 make lint      # golangci-lint
+make check     # hepsi: secret kontrolü, lint, testler
 make run ARGS="--project group/project"
 ```
 

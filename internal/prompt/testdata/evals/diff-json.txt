@@ -1,0 +1,73 @@
+=== package versions with secret in the name
+keep: "@secretlint/types": "^10.2.2"
+keep: "jsonwebtoken": "^9.0.0"
+---
++    "@secretlint/types": "^10.2.2",
++    "jsonwebtoken": "^9.0.0",
+
+=== auth package version
+keep: "@azure/core-auth": "^1.10.0"
+---
++    "@azure/core-auth": "^1.10.0",
+
+=== lockfile integrity hash
+keep: "integrity": "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ=="
+---
++      "integrity": "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==",
+
+=== lockfile resolved url
+keep: https://registry.example.test/@acme/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.0.tgz
+---
++      "resolved": "https://registry.example.test/@acme/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.0.tgz",
+
+=== api key in a config file
+secret: %KEY16%
+keep: "region": "eu-west-1"
+---
++  "region": "eu-west-1",
++  "api_key": "%KEY16%",
+
+=== connection settings
+secret: %PW%
+keep: "host": "db.example.test"
+---
++  "host": "db.example.test",
++  "password": "%PW%",
+
+=== escaped json inside a fixture
+secret: %PW%
+keep: "body":
+---
++  "body": "{\"db.password\": \"%PW%\"}",
+
+=== escaped json without a secret
+keep: {\"user\": \"bob\", \"role\": \"viewer\"}
+---
++  "body": "{\"user\": \"bob\", \"role\": \"viewer\"}",
+
+=== name then value object
+secret: %PW%
+keep: "name": "DB_PASSWORD"
+---
++  {"name": "DB_PASSWORD", "value": "%PW%"}
+
+=== value then name object
+secret: %PW%
+keep: "name": "DB_PASSWORD"
+---
++  {"value": "%PW%", "name": "DB_PASSWORD"}
+
+=== translation keys
+keep: "key": "checkout.title"
+keep: "keys": "enter"
+---
++  { "key": "checkout.title", "text": "Checkout" },
++  { "keys": "enter", "help": "open" },
+
+=== list under a sensitive key
+secret: %KEY16%
+secret: %PW%
+keep: "required": ["password"]
+---
++  "passwords": ["%PW%", "%KEY16%"],
++  "required": ["password"],

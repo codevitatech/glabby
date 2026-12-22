@@ -1,0 +1,142 @@
+=== helm upgrade with set password
+secret: %PW%
+keep: helm upgrade --install shop-api
+---
+$ helm upgrade --install shop-api ./chart --set db.password=%PW%
+
+=== kubectl secret from literal
+secret: %PW%
+keep: kubectl create secret generic shop-db
+---
+$ kubectl create secret generic shop-db --from-literal=password=%PW%
+
+=== last applied configuration in escaped json
+secret: %PW%
+keep: apps/v1
+keep: DB_PASSWORD
+---
+Annotations: kubectl.kubernetes.io/last-applied-configuration: "{\"apiVersion\":\"apps/v1\",\"env\":[{\"name\":\"DB_PASSWORD\",\"value\":\"%PW%\"}]}"
+
+=== escaped json key in an api error
+secret: %PW%
+keep: 422 Unprocessable Entity
+keep: was rejected
+---
+422 Unprocessable Entity: request body "{\"user\":\"deploy\",\"password\":\"%PW%\"}" was rejected
+
+=== doubly escaped json in a structured log
+secret: %KEY16%
+keep: upstream returned 500
+---
+level=error msg="upstream returned 500" body="{\"payload\":\"{\\\"api_key\\\":\\\"%KEY16%\\\"}\"}"
+
+=== image reference with a digest in kubectl output
+keep: registry.example.test:5000/acme/shop-api:1.2@sha256:%HEX_64%
+---
+    Image:          registry.example.test:5000/acme/shop-api:1.2@sha256:%HEX_64%
+
+=== userinfo next to a digest looking host
+secret: %PW%
+keep: sha256.example.test
+---
+fatal: unable to access bob:%PW%@sha256.example.test: Could not resolve host
+
+=== private key printed by ssh setup
+secret: %SSH_BODY1%
+secret: %SSH_BODY2%
+keep: ssh-add -
+---
+$ echo "$DEPLOY_KEY" | ssh-add -
+%PEM_BEGIN%
+%SSH_BODY1%
+%SSH_BODY2%
+%PEM_END%
+
+=== sshpass in a deploy step
+secret: %PW%
+keep: deploy@app.example.test
+---
+$ sshpass -p %PW% ssh deploy@app.example.test 'systemctl restart shop-api'
+
+=== deploy summary with a commit
+keep: commit %HEX_40%
+keep: deployment "shop-api" successfully rolled out
+---
+Deploying commit %HEX_40%
+deployment "shop-api" successfully rolled out
+
+=== terraform output
+secret: %AWSSECRET%
+keep: aws_db_instance.shop
+---
+aws_db_instance.shop: Creating...
+secret_access_key = "%AWSSECRET%"
+
+=== curl to a deploy hook
+secret: %HEX_40%
+keep: curl -fsS -X POST
+---
+$ curl -fsS -X POST https://deploy.example.test/hooks/%HEX_40%
+
+=== git fetch of a ref
+keep: * [new ref]             %HEX_40% -> refs/pipelines/1234567
+---
+From https://gitlab.example.test/acme/shop-api
+ * [new ref]             %HEX_40% -> refs/pipelines/1234567
+
+=== harmless escaped field after the secret
+secret: %PW%
+keep: \"region\":\"eu-west-1\"
+---
+level=info body="{\"password\":\"%PW%\",\"region\":\"eu-west-1\"}"
+
+=== escaped json of depth seven
+secret: %KEY16%
+keep: replaying event
+---
+replaying event "{\\\\\\\"password\\\\\\\": \\\\\\\"%KEY16%\\\\\\\"}"
+
+=== escaped quote inside the value
+secret: %PW%
+secret: %KEY16%
+keep: \"user\":\"deploy\"
+---
+payload="{\"password\":\"%PW%\\\"%KEY16%\",\"user\":\"deploy\"}"
+
+=== escaped json cut off before the closing quote
+secret: %PW%
+keep: log line truncated
+---
+body="{\"password\":\"%PW%
+log line truncated by the collector
+
+=== yaml block in a failure message
+secret: %KEY16%
+keep: helm render failed
+keep: DB_PASSWORD
+---
+Error: helm render failed:
+DB_PASSWORD:
+  value: %KEY16%
+
+=== mysql password glued to its flag
+secret: %PW%
+keep: mysql -h db.example.test -P 3306
+---
+$ mysql -h db.example.test -P 3306 -u shop -p%PW% shop < schema.sql
+
+=== flag help of a command
+keep: --password string   Password
+keep: --token <token>
+keep: --token $CI_JOB_TOKEN
+---
+      --password string   Password
+usage: deploy --token <token>
+$ deploy --token $CI_JOB_TOKEN --verbose
+
+=== working directory variables
+keep: PWD=/builds/acme/shop-api
+keep: ssh -p 22 deploy@host.example.test
+---
+PWD=/builds/acme/shop-api
+$ ssh -p 22 deploy@host.example.test uptime

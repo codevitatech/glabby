@@ -2,8 +2,8 @@ package prompt
 
 import "strings"
 
-func redactSensitiveVariables(s string, total int, marker string) (string, int) {
-	m := variableMasker{s: s, marker: marker, total: total}
+func redactSensitiveVariables(s string, total int, marker string, t *tracker, rule nameRule) (string, int) {
+	m := variableMasker{s: s, marker: marker, total: total, track: t, rule: rule}
 	for i := range m.lineEnds {
 		m.lineEnds[i] = searchCache{found: -2, find: func(r string) int { return strings.IndexByte(r, '\n') }}
 	}
@@ -18,9 +18,11 @@ func redactSensitiveVariables(s string, total int, marker string) (string, int) 
 // and Dockerfile ENV lines with the marker, in one pass over s.
 type variableMasker struct {
 	s, marker string
+	rule      nameRule
 	out       strings.Builder
 	last      int
 	total     int
+	track     *tracker
 	pair      namePair
 	// colPos and lineStart make column lookups amortised linear: positions
 	// asked for never decrease.
@@ -54,6 +56,7 @@ func (m *variableMasker) finish() (string, int) {
 // mask replaces s[start:end) with the marker; a non-zero quote wraps the
 // marker in that quote (the range then holds the value's own quotes).
 func (m *variableMasker) mask(start, end int, quote byte) {
+	m.record(start, end, quote)
 	m.out.WriteString(m.s[m.last:start])
 	if quote != 0 {
 		m.out.WriteByte(quote)
@@ -66,6 +69,20 @@ func (m *variableMasker) mask(start, end int, quote byte) {
 	m.total++
 }
 
+// record tracks the replacement of s[start:end]; quotes that stay as they are
+// are not part of it.
+func (m *variableMasker) record(start, end int, quote byte) {
+	n := len(m.marker)
+	switch {
+	case quote == 0:
+	case end-start >= 2 && m.s[end-1] == quote:
+		start, end = start+1, end-1
+	default: // an unclosed backtick: a quote is added
+		n += 2
+	}
+	m.track.replaced(start, end, n)
+}
+
 // step looks at position i and returns the next position to look at.
 func (m *variableMasker) step(i int) int {
 	if next, ok := m.stepMarkup(i); ok {
@@ -76,11 +93,9 @@ func (m *variableMasker) step(i int) int {
 	if !ok {
 		return nextScanPosition(s, i)
 	}
-	if !k.walrus && (strings.EqualFold(k.name, "name") || strings.EqualFold(k.name, "key")) {
-		m.startPair(k)
-	}
+	armed := m.namePairKey(k)
 	paired := strings.EqualFold(k.name, "value") && !k.walrus && m.inPair(k)
-	if !paired && !isSensitiveName(k.name) {
+	if !paired && !m.rule.sensitive(k.name) {
 		return k.end
 	}
 	if next, ok := m.blockScalar(k); ok {
@@ -88,6 +103,9 @@ func (m *variableMasker) step(i int) int {
 	}
 	valueEnd := credentialValueEnd(s, k.valueStart)
 	if valueEnd <= k.valueStart || !isLiteralValue(s, k.valueStart, valueEnd, k.walrus || paired) {
+		return k.end
+	}
+	if !paired && !armed && isReadable(s, k, valueEnd) {
 		return k.end
 	}
 	if paired {
@@ -99,6 +117,18 @@ func (m *variableMasker) step(i int) int {
 	}
 	m.mask(k.valueStart, valueEnd, quote)
 	return max(k.end, valueEnd)
+}
+
+// namePairKey arms the pair at a "name" or "key" key. It reports whether k
+// stands inside a pair armed before it, as in {"name": "DB_PASSWORD", "key": …},
+// where its value is judged like the rest of the pair.
+func (m *variableMasker) namePairKey(k credKey) bool {
+	if k.walrus || !strings.EqualFold(k.name, "name") && !strings.EqualFold(k.name, "key") {
+		return false
+	}
+	armed := m.inPair(k)
+	m.startPair(k)
+	return armed
 }
 
 // maxPairName bounds the value of a name key: a variable name is short, and a
@@ -114,7 +144,7 @@ func (m *variableMasker) startPair(k credKey) {
 		return
 	}
 	v := strings.Trim(m.s[k.valueStart:valueEnd], "\"'")
-	if v == maskToken || !isSensitiveName(v) {
+	if v == maskToken || !m.rule.sensitive(v) {
 		return
 	}
 	lineEnd := m.lineEnd(0, valueEnd)
@@ -329,7 +359,7 @@ func (m *variableMasker) stepMarkup(i int) (int, bool) {
 		}
 	}
 	if i == 0 || s[i-1] == '\n' {
-		if start, end, ok := dockerEnvValue(s, i); ok {
+		if start, end, ok := dockerEnvValue(s, i, m.rule); ok {
 			if end-start >= 2 && isQuote(s[start]) && s[end-1] == s[start] {
 				start, end = start+1, end-1
 			}
@@ -344,15 +374,15 @@ func (m *variableMasker) stepMarkup(i int) (int, bool) {
 // </string> and <add key="ApiKey" value="x" /> at the '<' at i.
 func (m *variableMasker) stepTag(i int) (int, bool) {
 	s := m.s
-	if start, end, ok := xmlElementValue(s, i); ok {
+	if start, end, ok := xmlElementValue(s, i, m.rule); ok {
 		m.mask(start, end, 0)
 		return end, true
 	}
-	if start, end, ok := plistValue(s, i); ok {
+	if start, end, ok := plistValue(s, i, m.rule); ok {
 		m.mask(start, end, 0)
 		return end, true
 	}
-	if start, end, tagEnd, ok := xmlTagValue(s, i); ok {
+	if start, end, tagEnd, ok := xmlTagValue(s, i, m.rule); ok {
 		if end > start {
 			m.mask(start, end, 0)
 		}

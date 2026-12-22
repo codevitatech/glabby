@@ -4,12 +4,12 @@ import "strings"
 
 // xmlElementValue parses "<name>value</name>" at i (s[i] == '<') for a
 // sensitive name and returns the [start, end) of the trimmed value.
-func xmlElementValue(s string, i int) (start, end int, ok bool) {
+func xmlElementValue(s string, i int, rule nameRule) (start, end int, ok bool) {
 	j := i + 1
 	for j < len(s) && (isIdentifierByte(s[j]) || s[j] == '.' || s[j] == ':') {
 		j++
 	}
-	if j == i+1 || j >= len(s) || s[j] != '>' || !isSensitiveName(s[i+1:j]) {
+	if j == i+1 || j >= len(s) || s[j] != '>' || !rule.sensitive(s[i+1:j]) {
 		return 0, 0, false
 	}
 	name := s[i+1 : j]
@@ -35,8 +35,8 @@ func xmlElementValue(s string, i int) (start, end int, ok bool) {
 
 // dockerEnvValue parses "ENV NAME value" (the space form, not NAME=value) at
 // the start of the line at i and returns the [start, end) of the value.
-func dockerEnvValue(s string, i int) (start, end int, ok bool) {
-	nameEnd, ok := dockerEnvName(s, i)
+func dockerEnvValue(s string, i int, rule nameRule) (start, end int, ok bool) {
+	nameEnd, ok := dockerEnvName(s, i, rule)
 	if !ok {
 		return 0, 0, false
 	}
@@ -55,7 +55,7 @@ func dockerEnvValue(s string, i int) (start, end int, ok bool) {
 // The instruction starts the line, after indentation or one diff marker that
 // is directly followed by ENV ("+ENV"; "- ENV is required" is prose), or after
 // the prefix of a build trace (dockerTracePrefix) with ENV in capitals.
-func dockerEnvName(s string, i int) (int, bool) {
+func dockerEnvName(s string, i int, rule nameRule) (int, bool) {
 	j, exact := dockerKeywordStart(s, i)
 	if j+4 > len(s) || s[j+3] != ' ' && s[j+3] != '\t' {
 		return 0, false
@@ -68,7 +68,7 @@ func dockerEnvName(s string, i int) (int, bool) {
 	for j < len(s) && (isIdentifierByte(s[j]) || s[j] == '.') {
 		j++
 	}
-	if j == nameStart || j >= len(s) || s[j] != ' ' && s[j] != '\t' || !isSensitiveName(s[nameStart:j]) {
+	if j == nameStart || j >= len(s) || s[j] != ' ' && s[j] != '\t' || !rule.sensitive(s[nameStart:j]) {
 		return 0, false
 	}
 	return j, true
@@ -141,13 +141,13 @@ func skipDigits(s string, i int) int {
 // plistValue parses a property list pair "<key>API_TOKEN</key>" followed (on
 // the same or the next line) by "<string>value</string>" for a sensitive key
 // and returns the [start, end) of the value.
-func plistValue(s string, i int) (start, end int, ok bool) {
+func plistValue(s string, i int, rule nameRule) (start, end int, ok bool) {
 	const open, closing = "<key>", "</key>"
 	if !strings.HasPrefix(s[i:], open) {
 		return 0, 0, false
 	}
 	nameEnd := strings.Index(s[i+len(open):min(len(s), i+len(open)+maxTagLength)], closing)
-	if nameEnd < 0 || !isSensitiveName(s[i+len(open):i+len(open)+nameEnd]) {
+	if nameEnd < 0 || !rule.sensitive(s[i+len(open):i+len(open)+nameEnd]) {
 		return 0, 0, false
 	}
 	j := i + len(open) + nameEnd + len(closing)
@@ -178,7 +178,7 @@ const maxTagLength = 4096
 // <add key="ApiKey" value="abc" />. The key text is never masked; the value
 // content is (end > start) when the key is sensitive. tagEnd is the position
 // after the tag.
-func xmlTagValue(s string, i int) (start, end, tagEnd int, ok bool) {
+func xmlTagValue(s string, i int, rule nameRule) (start, end, tagEnd int, ok bool) {
 	limit := min(len(s), i+maxTagLength)
 	j := i + 1
 	for j < limit && isTagNameByte(s[j]) {
@@ -191,7 +191,7 @@ func xmlTagValue(s string, i int) (start, end, tagEnd int, ok bool) {
 	if !ok {
 		return 0, 0, 0, false
 	}
-	return tagValueResult(s, key, value, tagEnd)
+	return tagValueResult(s, key, value, tagEnd, rule)
 }
 
 // tagKeyValue reads the attributes from j to the end of the tag and returns the
@@ -271,9 +271,9 @@ func skipBlanks(s string, i int) int {
 	return i
 }
 
-func tagValueResult(s string, key, value [2]int, tagEnd int) (start, end, after int, ok bool) {
+func tagValueResult(s string, key, value [2]int, tagEnd int, rule nameRule) (start, end, after int, ok bool) {
 	v := s[value[0]:value[1]]
-	if !isSensitiveName(s[key[0]:key[1]]) || strings.TrimSpace(v) == "" || v == maskToken {
+	if !rule.sensitive(s[key[0]:key[1]]) || strings.TrimSpace(v) == "" || v == maskToken {
 		return value[0], value[0], tagEnd, true
 	}
 	return value[0], value[1], tagEnd, true

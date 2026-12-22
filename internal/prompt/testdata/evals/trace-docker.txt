@@ -1,0 +1,89 @@
+=== buildkit stage with a pinned base image
+keep: golang:1.27.5-alpine@sha256:%HEX_64%
+---
+#13 [build 1/6] FROM registry.example.test/library/golang:1.27.5-alpine@sha256:%HEX_64%
+
+=== runtime stage resolve line
+keep: registry.example.test/library/alpine:3.22@sha256:%HEX_64%
+---
+#15 resolve registry.example.test/library/alpine:3.22@sha256:%HEX_64% done
+
+=== layer progress
+keep: sha256:%HEX_64% 1.05MB / 3.79MB
+---
+#15 sha256:%HEX_64% 1.05MB / 3.79MB 0.7s
+
+=== runner image pull lines
+keep: sha256:%HEX_64%
+keep: node:24-slim
+---
+Using docker image sha256:%HEX_64% for registry.example.test/dependency_proxy/containers/node:24-slim
+
+=== helper image on an artifact registry
+keep: artifacts.example.test/acme-artifact-registry/containers-public/gitlab-runner-helper
+---
+Using helper image: artifacts.example.test/acme-artifact-registry/containers-public/gitlab-runner-helper:50d9c9e6
+
+=== long build image tag
+keep: registry.example.test/acme/build-images/ci/debian-trixie-slim-ruby-3.4.13:rubygems-4.1-git-2.51
+---
+Pulling docker image registry.example.test/acme/build-images/ci/debian-trixie-slim-ruby-3.4.13:rubygems-4.1-git-2.51 ...
+
+=== login with password flag
+secret: %PW%
+keep: registry.example.test
+---
+$ docker login -u ci-bot -p %PW% registry.example.test
+WARNING! Using --password via the CLI is insecure.
+
+=== login config written to disk
+secret: %KEY16%
+keep: registry.example.test
+---
+$ cat /kaniko/.docker/config.json
+{"auths":{"registry.example.test":{"auth":"%KEY16%"}}}
+
+=== build argument with a token
+secret: %GLPAT%
+keep: docker build --build-arg
+keep: -t shop-api:latest
+---
+$ docker build --build-arg NPM_TOKEN=%GLPAT% -t shop-api:latest .
+
+=== env instruction echoed by the legacy builder
+secret: %PW%
+keep: Step 3/7
+---
+Step 3/7 : ENV DB_PASSWORD %PW%
+
+=== push result digest
+keep: latest: digest: sha256:%HEX_64%
+---
+latest: digest: sha256:%HEX_64% size: 1782
+
+=== missing manifest error
+keep: manifest for registry.example.test/acme/shop-api:1.4.0-rc.2 not found
+---
+Error response from daemon: manifest for registry.example.test/acme/shop-api:1.4.0-rc.2 not found: manifest unknown
+
+=== login with the short flag and a command after it
+secret: %PW%
+keep: mkdir -p build/cache
+---
+$ docker login -u ci -p %PW% registry.example.test && mkdir -p build/cache
+
+=== password piped into login
+secret: %PW%
+keep: docker login -u ci --password-stdin registry.example.test
+---
+$ echo -n "%PW%" | docker login -u ci --password-stdin registry.example.test
+
+=== password variable piped into login
+keep: echo "$CI_REGISTRY_PASSWORD" | docker login
+---
+$ echo "$CI_REGISTRY_PASSWORD" | docker login -u ci --password-stdin $CI_REGISTRY
+
+=== published port is not a password
+keep: docker run -d -p 8080:80 acme/shop-api
+---
+$ docker run -d -p 8080:80 acme/shop-api

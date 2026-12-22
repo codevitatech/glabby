@@ -81,7 +81,7 @@ on, the links below count the download (no address or other data is stored,
 see [PRIVACY.md](PRIVACY.md)) and then redirect to the file on GitLab:
 
 ```bash
-VERSION=1.2.2   # the release you want, without the leading v
+VERSION=1.2.3   # the release you want, without the leading v
 BASE=https://codevita.solutions/glabby/dl/$VERSION
 curl -LO "$BASE/glabby_${VERSION}_linux_amd64.tar.gz"
 curl -LO "$BASE/checksums.txt"
@@ -364,6 +364,7 @@ or project name.
 make build     # bin/glabby
 make test      # go test -race ./...
 make lint      # golangci-lint
+make check     # the gate: secrets check, lint, tests
 ```
 
 ## Security
